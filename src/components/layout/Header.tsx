@@ -2,7 +2,6 @@
 
 import { useApp } from "../AppContext";
 import { SFX, stopMusic } from "@/lib/sound";
-import Image from "next/image";
 
 /* Marca principal inspirada en la guía visual de La Vecindad. */
 export default function Header() {
@@ -10,7 +9,6 @@ export default function Header() {
   const soundOn = s.sound !== false;
   return (
     <header className="top">
-      <Image className="guide-lights" src="/images/guide-lights.webp" alt="" aria-hidden="true" width={1080} height={180} priority />
       <button
         type="button"
         className="sound-toggle"

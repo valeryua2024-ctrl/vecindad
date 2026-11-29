@@ -23,11 +23,12 @@ function Screens() {
   const guest = s.role === "invitada";
   const needsEntry = cloudConfigured && !s.cloudReady && !s.cloudRoomId;
   const needsCharacter = cloudConfigured && s.cloudReady && s.setupStep === "character";
+  const framedSections = view === "calendario" || view === "encuentro";
   return (
     <>
       {!cloudConfigured && <PrototypeBar />}
       {needsEntry ? s.inviteCode ? <div className="wrap"><JoinView /></div> : <StartView /> : needsCharacter ? <CharacterSetupView /> : (
-        <div className="wrap">
+        <div className={"wrap" + (framedSections ? " with-guide-background" : "")}>
           <Header />
           {!guest && <Nav />}
           {guest ? <JoinView /> : view === "encuentro" ? <EncounterView /> : view === "recuerdo" ? <VideoView /> : <CalendarView />}
