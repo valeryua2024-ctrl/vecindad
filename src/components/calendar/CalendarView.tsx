@@ -30,7 +30,7 @@ export default function CalendarView() {
   }, []);
 
   return (
-    <section className="calendar-page">
+    <section className={"calendar-page" + (calMode === "day" ? " calendar-day-mode" : "")}>
       <div hidden={calMode !== "home"} style={{ display: calMode === "home" ? "flex" : undefined, flexDirection: "column", gap: 20 }}>
         <AdventBox />
         <div className="cal-actions">
@@ -44,7 +44,7 @@ export default function CalendarView() {
         {!s.cloudReady && s.role !== "amiga" && <DayList />}
       </div>
       {calMode === "day" && (
-        <div style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "flex-start" }}>
+        <div className="calendar-day-content" style={{ display: "flex", flexDirection: "column", gap: 16, alignItems: "flex-start" }}>
           <button className="btn alt sm" type="button" onClick={goHome}>← Volver al calendario</button>
           <DayPanel />
         </div>
