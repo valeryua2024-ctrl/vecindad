@@ -26,7 +26,7 @@ export default function JokeScreen() {
   if (jokeDay == null) return null;
   const d = dayOf(jokeDay), w = winner(s);
   const headline = d.n === 24
-    ? ["¡Gracias por tu visita! No será la última vez que nos veamos.", `¡Las esperamos el ${weekday(w)} ${w} de diciembre!`, "Y tenemos un detalle súper especial para ustedes: ¡el video!"][finalSlide]
+    ? ["¡Gracias por tu visita! No será la última vez que nos veamos.", w == null ? "La fecha del encuentro se confirma en el grupo." : `¡Las esperamos el ${weekday(w)} ${w} de diciembre!`, "Y tenemos un detalle súper especial para ustedes: ¡el video!"][finalSlide]
     : d.joke;
   const words = headline.split(" "), len = headline.length;
   const parentheticalStart = d.n === 14 ? words.findIndex((word) => word.includes("(")) : -1;
@@ -75,7 +75,7 @@ export default function JokeScreen() {
             </>
           ) : next.kind === "end" ? (
             <>
-              <p className="jk-w">Nos vemos el {weekday(w)} {w}</p>
+              <p className="jk-w">{w == null ? "La fecha se confirma en el grupo" : `Nos vemos el ${weekday(w)} ${w}`}</p>
               <p className="jk-s">Se acabaron las ventanitas · {planLine(s)}</p>
             </>
           ) : null}

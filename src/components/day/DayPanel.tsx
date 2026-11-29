@@ -5,7 +5,7 @@ import AvatarCanvas from "../ui/AvatarCanvas";
 import Activity from "./activities";
 import BossBox from "./BossBox";
 import { dayOf } from "@/data/days";
-import { canEdit, editNote, isBoss, isDone, myLook, resolve, responded, unlocked } from "@/lib/rules";
+import { canEdit, editNote, everyone, isBoss, isDone, myLook, resolve, unlocked } from "@/lib/rules";
 
 /* La ventanita abierta: la muñequita hace la pregunta, abajo va la actividad del día,
    una línea con el avance y, para la dueña del aviso, su recuadro de control. */
@@ -14,8 +14,8 @@ export default function DayPanel() {
   const d = dayOf(s.sel), open = unlocked(s, d), done = isDone(s, d);
   const responseCount = s.cloudReady
     ? s.cloudAnswers.filter((answer) => answer.day_n === d.n).length
-    : responded(d).length + (done ? 1 : 0);
-  const memberCount = s.cloudReady ? s.cloudMembers.length : 6;
+    : (done ? 1 : 0);
+  const memberCount = Math.max(everyone(s).length, done ? 1 : 0);
   return (
     <div className="card pop day-panel-card" key={d.n}>
       <div className="day-panel-heading">

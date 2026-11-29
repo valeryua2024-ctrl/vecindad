@@ -3,8 +3,8 @@
 import { useState } from "react";
 import { useApp } from "../AppContext";
 import { Q17, type Day } from "@/data/days";
-import { NAMES, who } from "@/data/vecinas";
-import { FEATURED, featOf, featOptions, responded, votes, weekday, winner } from "@/lib/rules";
+import { who } from "@/data/vecinas";
+import { FEATURED, everyone, featOf, featOptions, responded, votes, weekday, winner } from "@/lib/rules";
 
 /* Recuadro que solo ve la dueña del aviso: quién respondió, recordatorios, cerrar votaciones,
    anunciar la fecha (días 3 y 4), cambiar la frase del 17 y elegir qué sale en el videíto. */
@@ -12,18 +12,17 @@ export default function BossBox({ d }: { d: Day }) {
   const { s, update, toast } = useApp();
   const [q17, setQ17] = useState(s.q17 || Q17);
   const liveAnswersForDay = s.cloudReady ? s.cloudAnswers.filter((answer) => answer.day_n === d.n) : [];
-  const yes = s.cloudReady
-    ? liveAnswersForDay.map((answer) => s.cloudMembers.find((member) => member.user_id === answer.member_id)?.display_name || "Vecina")
-    : responded(d);
-  const groupNames = s.cloudReady ? s.cloudMembers.map((member) => member.display_name) : NAMES;
+  const yes = responded(s, d);
+  const groupNames = everyone(s);
   const no = groupNames.filter((n) => !yes.includes(n));
   const w = winner(s);
-  const announce = `Vecinas, ya hay fecha: nos vemos el ${weekday(w)} ${w} de diciembre (ganó con ${votes(s, 3)} votos). El plan y el lugar los votamos en las próximas ventanitas.`;
+  const announce = w == null ? "" : `Vecinas, ya hay fecha: nos vemos el ${weekday(w)} ${w} de diciembre (ganó con ${votes(s, 3)} votos). El plan y el lugar los votamos en las próximas ventanitas.`;
   const feat = FEATURED[d.n], opts = featOptions(s, d.n), cur = featOf(s, d.n), chosen = opts.includes(s.feat[d.n]);
   const closed = !!s.closed[d.n];
   const liveAnswers = s.cloudReady && s.cloudRole === "owner"
     ? liveAnswersForDay
-        .map((answer) => ({ name: s.cloudMembers.find((member) => member.user_id === answer.member_id)?.display_name || "Vecina", value: answer.value }))
+        .map((answer) => ({ name: s.cloudMembers.find((member) => member.user_id === answer.member_id)?.display_name, value: answer.value }))
+        .filter((answer): answer is { name: string; value: typeof answer.value } => !!answer.name)
     : [];
 
   return (
@@ -31,14 +30,14 @@ export default function BossBox({ d }: { d: Day }) {
       <h3>Solo lo ve la dueña del aviso</h3>
       <div className="row">
         <div className="avs">{yes.map((n) => <span key={n} className="av" style={{ background: who(n).c }} title={n}>{n[0]}</span>)}</div>
-        <span>{no.length ? `Respondieron ${yes.join(", ")}. Faltan ${no.join(" y ")}.` : "Respondieron todas."}</span>
+        <span>{!groupNames.length ? "Todavía no hay vecinas en esta sala." : !yes.length ? "Aún nadie responde." : no.length ? `Respondieron ${yes.join(", ")}. Faltan ${no.join(" y ")}.` : "Respondieron todas."}</span>
       </div>
 
       {s.cloudReady && s.cloudRole === "owner" && (
         <div className="note" style={{ marginTop: 10 }}>
           <b>Respuestas de la sala</b>
           {liveAnswers.length ? liveAnswers.map(({ name, value }) => (
-            <div key={name} className="row"><b>{name}:</b><span>{Array.isArray(value) ? value.join(", ") : String(value)}</span></div>
+            <div key={name} className="row"><b>{name}:</b><span>{typeof value === "string" && /^data:image\//i.test(value) ? "Foto guardada" : Array.isArray(value) ? value.join(", ") : String(value)}</span></div>
           )) : <p>Aún no han respondido este día.</p>}
         </div>
       )}
@@ -55,18 +54,14 @@ export default function BossBox({ d }: { d: Day }) {
 
       {(d.n === 3 || d.n === 4) && (
         <div>
-          <div className="note">
-            {d.n === 3 ? `Mañana, en el día 4, le toca anunciar en el grupo la fecha ganadora. Por ahora va ganando el ${weekday(w)} ${w}.` : `Hoy le toca anunciar en el grupo la fecha ganadora: ${weekday(w)} ${w} de diciembre.`}
-          </div>
-          <div className="row" style={{ marginTop: 8 }}>
-            <a className="btn sm" href={"https://wa.me/?text=" + encodeURIComponent(announce)} target="_blank" rel="noopener noreferrer">Anunciar la fecha en WhatsApp</a>
-          </div>
+          <div className="note">{w == null ? "Aún no hay votos guardados para elegir una fecha." : d.n === 3 ? `Mañana, en el día 4, le toca anunciar en el grupo la fecha ganadora. Por ahora va ganando el ${weekday(w)} ${w}.` : `Hoy le toca anunciar en el grupo la fecha ganadora: ${weekday(w)} ${w} de diciembre.`}</div>
+          {w != null && <div className="row" style={{ marginTop: 8 }}><a className="btn sm" href={"https://wa.me/?text=" + encodeURIComponent(announce)} target="_blank" rel="noopener noreferrer">Anunciar la fecha en WhatsApp</a></div>}
         </div>
       )}
 
       {feat && (
         <div>
-          <div className="note">¿Cuál sale en el videíto? Elija {feat} que más le gustó{chosen ? "" : `. Por ahora sale la de ${cur}`}</div>
+          <div className="note">{opts.length ? `¿Cuál sale en el videíto? Elija ${feat} que más le gustó${chosen ? "" : `. Por ahora sale la de ${cur}`}` : "Todavía no hay respuestas reales para incluir en el videíto."}</div>
           <div className="chips" style={{ marginTop: 8 }}>
             {opts.map((n) => (
               <button key={n} className="chip" type="button" aria-pressed={chosen && cur === n} onClick={() => { update((x) => { x.feat[d.n] = n; }); toast(`En el videíto sale ${feat} de ${n}`); }}>{n}</button>

@@ -52,7 +52,7 @@ export default function PriceActivity({ d }: { d: Day }) {
         <label className="money"><span>$</span><input type="text" inputMode="numeric" id="pmax" aria-label="Máximo en pesos" placeholder="Máximo" value={hiTxt} onChange={(e) => setHiTxt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(num(loTxt), num(hiTxt)); }} /></label>
         <button className="btn" type="button" onClick={() => commit(num(loTxt), num(hiTxt))}>{saved ? "Actualizar" : "Guardar"}</button>
       </div>
-      <p className="note">{saved ? `Así va el grupo: hasta ${money(budgetMax(s))} por persona. Nadie ve cuánto marcó cada una.` : "Nadie ve cuánto marca cada una."}</p>
+      <p className="note">{saved ? budgetMax(s) == null ? "Tu respuesta quedó guardada. Aún faltan respuestas para calcular el tope del grupo." : `Así va el grupo: hasta ${money(budgetMax(s)!)} por persona. Nadie ve cuánto marca cada una.` : "Nadie ve cuánto marca cada una."}</p>
     </>
   );
 }

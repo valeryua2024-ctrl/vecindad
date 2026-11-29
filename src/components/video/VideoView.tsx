@@ -117,7 +117,8 @@ export default function VideoView() {
     gozo.el?.pause();
   }, []);
 
-  const caption = `Este diciembre abrimos una ventanita por día en ${s.room}: fotos viejas, velitas, aguinaldos y votaciones para cuadrar nuestro encuentro del ${winner(s)} de diciembre. No se fía, pero sí hay buñuelos.`;
+  const encounterDate = winner(s);
+  const caption = `Este diciembre abrimos una ventanita por día en ${s.room}: fotos, recuerdos y votaciones para cuadrar nuestro encuentro${encounterDate == null ? "" : ` del ${encounterDate} de diciembre`}.`;
 
   return (
     <section>

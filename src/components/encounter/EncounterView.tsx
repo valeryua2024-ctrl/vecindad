@@ -3,13 +3,13 @@
 import type { ReactNode } from "react";
 import { useApp } from "../AppContext";
 import AvatarCanvas from "../ui/AvatarCanvas";
-import { dayOf, type TextSample } from "@/data/days";
-import { budgetMax, dateKnown, isBoss, money, myLook, topOf, votes, weekday, winner } from "@/lib/rules";
+import { dayOf } from "@/data/days";
+import { budgetMax, dateKnown, isBoss, money, myLook, responded, topOf, votes, weekday, winner } from "@/lib/rules";
 
 /* Nuestro encuentro: lo que ya acordamos y lo que aún estamos cuadrando. */
 export default function EncounterView() {
   const { s } = useApp();
-  const w = winner(s), known = dateKnown(s);
+  const w = winner(s), known = dateKnown(s), budget = budgetMax(s);
 
   const rowValue = (day: number, value: ReactNode) =>
     isBoss(s) || s.sim >= day ? value : <span className="enc-pending">Se define el {day} de diciembre</span>;
@@ -49,25 +49,25 @@ export default function EncounterView() {
           {detailRow(
             "Fecha",
             3,
-            known ? `${weekday(w)} ${w} de diciembre` : "Votación abierta",
+            known && w != null ? `${weekday(w)} ${w} de diciembre` : w == null ? "Aún sin votos" : "Votación abierta",
             known
-              ? "La dueña del aviso la anunció en el grupo de WhatsApp el día 4."
-              : `Va ganando el ${weekday(w)} ${w} de diciembre, con ${votes(s, 3)} de 6 votos. La dueña la anuncia en el grupo de WhatsApp el día 4.`,
+              ? w == null ? "La fecha aparecerá cuando haya votos guardados." : "La dueña del aviso la anunció en el grupo de WhatsApp el día 4."
+              : w == null ? "La fecha se define con las respuestas reales del día 3." : `Va ganando el ${weekday(w)} ${w} de diciembre, con ${votes(s, 3)} votos guardados. La dueña la anuncia en el grupo de WhatsApp el día 4.`,
           )}
           {detailRow(
             "Presupuesto",
             9,
-            <>Hasta {money(budgetMax(s))} por persona</>,
+            <>{budget == null ? "Aún sin respuestas" : <>Hasta {money(budget)} por persona</>}</>,
             "Es el máximo más bajo que alguien marcó, para que nadie quede por fuera. Nadie ve cuánto marcó cada una.",
           )}
-          {detailRow("Plan", 12, topOf(s, 12), "Lo elegimos entre todas con las respuestas de la dinámica del 12 de diciembre.")}
-          {detailRow("Lugar", 15, topOf(s, 15), "El lugar se decide entre todas con la votación del 15 de diciembre.")}
+          {detailRow("Plan", 12, topOf(s, 12) || "Aún sin respuestas", "Lo elegimos entre todas con las respuestas de la dinámica del 12 de diciembre.")}
+          {detailRow("Lugar", 15, topOf(s, 15) || "Aún sin respuestas", "El lugar se decide entre todas con la votación del 15 de diciembre.")}
           {detailRow("Qué llevamos", 18, "Se cuadra en el grupo de WhatsApp", "En el grupo contamos qué nos gustaría llevar y qué no podemos comer.")}
           {staticRow("Amigo secreto", s.draw ? "Ya sacó su papelito" : "Falta que saque su papelito")}
           {detailRow(
             "Playlist",
             13,
-            <>{(dayOf(13).sample as TextSample).length + (s.r[13] ? 1 : 0)} canciones de diciembre anotadas</>,
+            <>{responded(s, dayOf(13)).length} canciones de diciembre anotadas</>,
             "Con las canciones que compartimos entre todas armamos la playlist del encuentro.",
           )}
         </div>

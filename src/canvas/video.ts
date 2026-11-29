@@ -1,5 +1,5 @@
 import { PAL, dayOf } from "@/data/days";
-import { NAMES, VECINAS } from "@/data/vecinas";
+import { who as colorFor } from "@/data/vecinas";
 import { FONT } from "@/lib/fonts";
 import { getImg, gozo, iconImg } from "@/lib/media";
 import {
@@ -27,24 +27,33 @@ export interface Slide {
 
 export function buildSlides(s: AppState): Slide[] {
   const me = meName(s), f1 = featText(s, 1), f5 = featText(s, 5), p2 = featPhoto(s, 2), p19 = featPhoto(s, 19);
-  const nm = (v: string) => (v === "Yo misma" ? me : v), late = nm(topOf(s, 4)), g16 = featOf(s, 16);
-  const gItem: PhotoItem = g16 === me && gozo.el ? { vid: true, by: me } : { by: g16, day: 16, play: true };
-  return [
+  const slides: Slide[] = [
     { hola: true },
-    { crew: true, k: "Así llegamos todas a", t: s.room, sub: `24 ventanitas · ${NAMES.length + 1} vecinas · un encuentro` },
-    { who: f1[0], day: 1, k: f1[0] + " resumió su año", t: "en tres emojis", big: f1[1] },
-    { who: p2.by, day: 2, k: p2.by + " desempolvó", t: "su foto de niña", photo: p2 },
-    { who: late, up: true, day: 4, k: 'La que llega tarde diciendo "ya voy llegando"', t: late, sub: `con ${votes(s, 4)} votos y sin derecho a réplica` },
-    { who: f5[0], day: 5, k: "Lo mejor del año de " + f5[0], quote: f5[1] },
-    { day: 7, k: "Noche de velitas", t: "Así se prendió el barrio", photos: allPhotos(s, 7) },
-    { who: me, up: true, day: 8, k: "Desayuno oficial del festivo", t: topOf(s, 8), sub: votes(s, 8) + " votos" },
-    { who: g16, up: true, day: 16, k: g16 + " cantó su gozo", t: "a todo pulmón", photo: gItem, dur: gItem.vid ? Math.min(Math.max(gozo.dur || 8, 3), 15) + 0.6 : 3.2 },
-    { who: p19.by, day: 19, k: "La peor pinta fue la de", t: p19.by, photo: p19 },
-    { who: "Vero", day: 20, k: "¿Y la prima?", t: topOf(s, 20) },
-    { day: 22, k: "Brindamos a distancia", t: "¡Salud y pesetas!", photos: allPhotos(s, 22) },
-    { who: me, day: 23, k: "El agüero más popular del 31", t: topOf(s, 23), sub: votes(s, 23) + " vecinas lo van a hacer" },
-    { cartel: true },
+    { crew: true, k: "Así llegamos a", t: s.room, sub: `24 ventanitas · ${everyone(s).length} vecinas · un encuentro` },
   ];
+  if (f1[1]) slides.push({ who: f1[0], day: 1, k: `${f1[0]} resumió su año`, t: "en tres emojis", big: f1[1] });
+  if (p2.src) slides.push({ who: p2.by, day: 2, k: `${p2.by} desempolvó`, t: "su foto de niña", photo: p2 });
+  const late = topOf(s, 4);
+  if (late) slides.push({ who: late, up: true, day: 4, k: 'La que llega tarde diciendo "ya voy llegando"', t: late, sub: `${votes(s, 4)} votos guardados` });
+  if (f5[1]) slides.push({ who: f5[0], day: 5, k: `Lo mejor del año de ${f5[0]}`, quote: f5[1] });
+  const candles = allPhotos(s, 7);
+  if (candles.length) slides.push({ day: 7, k: "Noche de velitas", t: "Fotos compartidas por las vecinas", photos: candles });
+  const breakfast = topOf(s, 8);
+  if (breakfast) slides.push({ who: me, up: true, day: 8, k: "Desayuno oficial del festivo", t: breakfast, sub: `${votes(s, 8)} votos guardados` });
+  const singer = featOf(s, 16);
+  if (singer && singer === me && gozo.el) {
+    const gozoItem: PhotoItem = { vid: true, by: singer };
+    slides.push({ who: singer, up: true, day: 16, k: `${singer} cantó su gozo`, t: "a todo pulmón", photo: gozoItem, dur: Math.min(Math.max(gozo.dur || 8, 3), 15) + 0.6 });
+  }
+  if (p19.src) slides.push({ who: p19.by, day: 19, k: "La peor pinta fue la de", t: p19.by, photo: p19 });
+  const prima = topOf(s, 20);
+  if (prima) slides.push({ who: me, day: 20, k: "¿Y la prima?", t: prima });
+  const brindis = allPhotos(s, 22);
+  if (brindis.length) slides.push({ day: 22, k: "Brindis a distancia", t: "Fotos compartidas por las vecinas", photos: brindis });
+  const agüero = topOf(s, 23);
+  if (agüero) slides.push({ who: me, day: 23, k: "El agüero más popular del 31", t: agüero, sub: `${votes(s, 23)} votos guardados` });
+  slides.push({ cartel: true });
+  return slides;
 }
 
 export const slideDur = (sl: Slide) => sl.dur || (sl.cartel ? 6 : sl.hola ? 4.2 : 2.8);
@@ -151,7 +160,7 @@ function polaroid(x: CanvasRenderingContext2D, it: PhotoItem, cx: number, cy: nu
     x.drawImage((vid || img)!, (vw - sw) / 2, (vh - sh) / 2, sw, sh, ix, iy, iw, ih);
   } else {
     const d = it.day ? dayOf(it.day) : null;
-    x.fillStyle = (VECINAS.find((f) => f.n === it.by) || { c: "#1747B5" }).c; x.fillRect(ix, iy, iw, ih);
+    x.fillStyle = colorFor(it.by).c; x.fillRect(ix, iy, iw, ih);
     x.fillStyle = "rgba(255,255,255,.16)"; x.beginPath(); x.arc(ix + iw * 0.78, iy + ih * 0.2, ih * 0.42, 0, 7); x.fill();
     if (d) { const im = iconImg(d.ic, "#FFFDF6", "#FFC918", redraw); if (im.complete && im.naturalWidth) { const s2 = Math.min(iw, ih) * 0.56; x.drawImage(im, -s2 / 2, iy + (ih - s2) / 2, s2, s2); } }
     if (it.play) {
@@ -301,7 +310,7 @@ function drawCartel(x: CanvasRenderingContext2D, s: AppState, lt: number, redraw
   burst(x, 930, 640, 118, 0.2, "#EC3F8C", ["ENTRADA:", "UN ABRAZO"], pop(N + 1));
   const all = everyone(s), sp = Math.min(170, (W - 140) / all.length), ah = Math.min(230, sp * 1.5);
   all.forEach((n, i) => drawAvatar(x, lookOf(s, n), W / 2 + (i - (all.length - 1) / 2) * sp, 1395, ah, i % 2 === 1, pop(N + 2 + i * 0.5), redraw));
-  const w = winner(s), date = dateKnown(s) ? `${weekday(w)} ${w} de diciembre`.toUpperCase() : "FECHA: SE VOTA EL 3";
+  const w = winner(s), date = dateKnown(s) && w != null ? `${weekday(w)} ${w} de diciembre`.toUpperCase() : "FECHA POR CONFIRMAR";
   x.textAlign = "center";
   x.save(); x.translate(W / 2, 1510); x.rotate(0.015); fit(x, date, FONT.display, 112, W - 90); painted(x, date, 0, 0, "#D81E27", INK, 7); x.restore();
   const [pre, place] = placeParts(topOf(s, 15));

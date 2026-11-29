@@ -59,7 +59,7 @@ export const DEFAULT_STATE: AppState = {
   sim: 12,
   sel: 12,
   role: "creadora",
-  name: "Juli",
+  name: "",
   room: "La Vecindad",
   feat: {},
   avatarVersion: 4,
@@ -71,14 +71,7 @@ export const DEFAULT_STATE: AppState = {
   extra: [],
   ext12: [],
   closed: {},
-  r: {
-    1: "🌱 💼 💛",
-    3: ["28 de diciembre", "29 de diciembre"],
-    4: ["Dani"],
-    5: "Volver a reunirnos después de tanto tiempo.",
-    6: ["Medias"],
-    9: [10000, 30000],
-  },
+  r: {},
   draw: null,
   cloudRoomId: null,
   cloudRoomCode: null,
@@ -101,6 +94,26 @@ const localRandomCharacter = () => CHARACTER_TEMPLATES[5 + Math.floor(Math.rando
 /** Never persist photo data in browser storage; the shared room database is the source of truth. */
 function withoutStoredPhotos(state: AppState): AppState {
   const clean = structuredClone(state);
+  const prototypeAnswers: Record<number, Answer> = {
+    1: "🌱 💼 💛",
+    3: ["28 de diciembre", "29 de diciembre"],
+    4: ["Dani"],
+    5: "Volver a reunirnos después de tanto tiempo.",
+    6: ["Medias"],
+    9: [10000, 30000],
+  };
+  for (const [day, value] of Object.entries(prototypeAnswers)) {
+    if (JSON.stringify(clean.r[Number(day)]) === JSON.stringify(value)) delete clean.r[Number(day)];
+  }
+  const prototypeNames = new Set(["Caro", "Pauli", "Vero", "Dani", "Lore", "YO"]);
+  if (!clean.cloudRoomId && clean.name === "Juli") clean.name = "";
+  if (clean.drawP && Object.keys(clean.drawP).some((name) => prototypeNames.has(name) || prototypeNames.has(clean.drawP![name]))) {
+    clean.drawP = null;
+    clean.draw = null;
+  }
+  for (const [day, name] of Object.entries(clean.feat || {})) {
+    if (prototypeNames.has(name)) delete clean.feat[Number(day)];
+  }
   clean.face = null;
   clean.faceSrc = null;
   for (const [day, answer] of Object.entries(clean.r)) {
