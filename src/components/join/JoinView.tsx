@@ -147,7 +147,7 @@ export default function JoinView() {
             <div className="character-preview join-character-preview" ref={setStage}>
               <AvatarCanvas look={{ ...s.av, templateId: characterId || assigned.id, face }} px={260} />
             </div>
-            <FacePhotoPicker face={face} faceSrc={s.faceSrc || null} crop={s.fc || null} dimensions={s.fd || null} faceWindow={assigned.face} stage={stage} onAdjustmentComplete={() => setActiveStep(4)} onFace={setFaceCrop} onError={toast} />
+            <FacePhotoPicker face={face} faceSrc={s.faceSrc || null} crop={s.fc || null} dimensions={s.fd || null} faceWindow={assigned.face} stage={stage} onFace={setFaceCrop} onError={toast} />
           </div>
         </section>
 

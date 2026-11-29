@@ -17,7 +17,7 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimensions: savedDimensions, faceWindow, stage, disabled = false, onAdjustmentComplete, onFace, onError }: {
+export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimensions: savedDimensions, faceWindow, stage, disabled = false, onFace, onError }: {
   face: string | null;
   faceSrc: string | null;
   crop: FaceCrop | null;
@@ -25,7 +25,6 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
   faceWindow?: FaceWindow;
   stage?: HTMLDivElement | null;
   disabled?: boolean;
-  onAdjustmentComplete?: () => void;
   onFace: (face: string, source: string, crop: FaceCrop, dimensions: Dimensions) => void;
   onError: (message: string) => void;
 }) {
@@ -159,7 +158,6 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
       const pinchRatio = currentDistance / currentGesture.distance;
       if (guideStepRef.current === "pinch" && (pinchRatio >= 1.12 || pinchRatio <= 0.88)) {
         updateGuideStep(null);
-        onAdjustmentComplete?.();
       }
       const center = midpoint(first, second);
       const minWidth = (baseWidth || currentGesture.base.w) / 2.4;
