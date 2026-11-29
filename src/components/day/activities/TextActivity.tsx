@@ -19,7 +19,7 @@ export default function TextActivity({ d }: { d: Day }) {
   return (
     <>
       <textarea id={"resp-" + d.n} placeholder="Escriba aquí, sin pena…" aria-label="Su respuesta" value={text} onChange={(e) => setText(e.target.value)} />
-      <div className="row"><button className="btn" type="button" onClick={save}>{saved ? "Actualizar" : "Guardar respuesta"}</button></div>
+      <div className="row"><button className="btn" type="button" onClick={save}>{saved ? "Enviar actualización" : "Enviar respuesta"}</button></div>
     </>
   );
 }

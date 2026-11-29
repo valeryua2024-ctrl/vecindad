@@ -86,7 +86,7 @@ export async function saveCloudFace(roomId: string, faceData: string) {
 export async function getCloudMembership(roomId: string, userId: string): Promise<RoomMember | null> {
   const { data, error } = await getClient()
     .from("room_members")
-    .select("room_id,user_id,display_name,role,character_id,face_data")
+    .select("room_id,user_id,display_name,role,character_id,face_data,joined_at")
     .eq("room_id", roomId)
     .eq("user_id", userId)
     .maybeSingle();
@@ -97,7 +97,7 @@ export async function getCloudMembership(roomId: string, userId: string): Promis
 export async function loadCloudRoom(roomId: string): Promise<{ members: RoomMember[]; answers: RoomAnswer[] }> {
   const db = getClient();
   const [memberResult, answerResult] = await Promise.all([
-    db.from("room_members").select("room_id,user_id,display_name,role,character_id,face_data").eq("room_id", roomId),
+    db.from("room_members").select("room_id,user_id,display_name,role,character_id,face_data,joined_at").eq("room_id", roomId),
     db.from("answers").select("room_id,member_id,day_n,value,updated_at").eq("room_id", roomId),
   ]);
   if (memberResult.error) throw memberResult.error;
