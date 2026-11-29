@@ -663,12 +663,18 @@ body { background-image: none; color: var(--ink); }
 .face-guide-hand { display: block; width: 42px; height: 42px; animation: face-swipe 1.15s ease-in-out 2 both; }
 .face-guide-hand svg { display: block; width: 100%; height: 100%; fill: #f2c5a7; stroke: var(--blue); stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
 .face-guide-hand .face-guide-cuff { fill: none; stroke: var(--red); stroke-width: 3; }
-.face-guide-phrases { display: flex; flex-direction: column; align-items: center; color: var(--blue); font-size: .95rem; font-weight: 750; line-height: 1.24; text-align: center; }
-.face-guide-phrases span + span { color: var(--ink-2); font-size: .875rem; font-weight: 600; }
+.face-guide-pinch { display: block; width: 56px; height: 42px; }
+.face-guide-pinch svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pinch-finger { fill: #f2c5a7; stroke: var(--blue); stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; transform-box: fill-box; transform-origin: center; }
+.pinch-left { animation: pinch-open-left .95s ease-in-out 2 both; }
+.pinch-right { animation: pinch-open-right .95s ease-in-out 2 both; }
+.face-guide-phrases { color: var(--blue); font-size: .95rem; font-weight: 750; line-height: 1.24; text-align: center; }
 .face-stage-rotate { position: absolute; z-index: 3; top: 50%; left: calc(50% + 24%); display: flex; flex-direction: column; gap: 8px; transform: translateY(-50%); }
 .face-stage-rotate button { width: 48px; height: 48px; border: 2px solid var(--blue); border-radius: 50%; background: var(--cream); color: var(--blue); box-shadow: 0 2px 0 rgba(23,69,142,.2); font-size: 1.6rem; line-height: 1; cursor: pointer; }
 .face-stage-rotate button:active { transform: translateY(1px); }
 @keyframes face-swipe { 0%, 100% { transform: translateX(20px); } 50% { transform: translateX(-20px); } }
+@keyframes pinch-open-left { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(-7px); } }
+@keyframes pinch-open-right { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(7px); } }
 .character-preview canvas { width: auto; height: min(42vh, 390px); max-width: 100%; }
 .face-photo-picker { width: 100%; align-items: stretch; }
 .face-photo-picker .photo-upload { min-height: 58px; border: 3px solid var(--ink); border-radius: 40px; background: var(--red); font-size: 1.1rem; }
@@ -713,7 +719,7 @@ body { background-image: none; color: var(--ink); }
 }
 @media (prefers-reduced-motion: reduce) {
   .settings-switch i { transition: none; }
-  .face-guide-hand { animation: none; }
+  .face-guide-hand, .pinch-left, .pinch-right { animation: none; }
 }
 
 /* Nuestro encuentro: resumen de acuerdos con la composición de la nueva guía. */
