@@ -5,6 +5,7 @@ let enabled = true;
 let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let music: { master: GainNode; iv: ReturnType<typeof setInterval> } | null = null;
+let recordingOutput: MediaStreamAudioDestinationNode | null = null;
 
 export function setSoundEnabled(on: boolean) {
   enabled = on;
@@ -91,6 +92,7 @@ export function startMusic() {
   const master = a.createGain();
   master.gain.value = 0.5;
   master.connect(a.destination);
+  if (recordingOutput) master.connect(recordingOutput);
   const step = 60 / 112 / 2;
   let n = 0;
   let next = a.currentTime + 0.08;
@@ -110,6 +112,24 @@ export function startMusic() {
   };
   tick();
   music = { master, iv: setInterval(tick, 50) };
+}
+
+/** Creates a separate audio track for a downloadable canvas video. */
+export function startRecordingAudio(): MediaStream | null {
+  recordingOutput = null;
+  const a = audio();
+  if (!a || !a.createMediaStreamDestination) return null;
+  try {
+    recordingOutput = a.createMediaStreamDestination();
+    return recordingOutput.stream;
+  } catch {
+    recordingOutput = null;
+    return null;
+  }
+}
+
+export function stopRecordingAudio() {
+  recordingOutput = null;
 }
 
 export function stopMusic() {

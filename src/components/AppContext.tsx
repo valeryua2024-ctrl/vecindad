@@ -162,7 +162,19 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
 
   const answer = useCallback((d: Day, value: Answer | undefined) => {
     const was = isDone(sRef.current, d);
-    update((x) => { if (value === undefined) delete x.r[d.n]; else x.r[d.n] = value; });
+    update((x) => {
+      if (value === undefined) delete x.r[d.n]; else x.r[d.n] = value;
+      if (x.cloudReady && x.cloudMemberId) {
+        x.cloudAnswers = x.cloudAnswers.filter((item) => !(item.day_n === d.n && item.member_id === x.cloudMemberId));
+        if (value !== undefined) x.cloudAnswers.push({
+          room_id: x.cloudRoomId || "",
+          member_id: x.cloudMemberId,
+          day_n: d.n,
+          value,
+          updated_at: new Date().toISOString(),
+        });
+      }
+    });
     afterAnswer(d, was);
     const current = sRef.current;
     if (cloudConfigured && current.cloudReady && current.cloudRoomId && current.cloudMemberId) {

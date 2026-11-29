@@ -61,7 +61,8 @@ export const budgetMax = (s: AppState): number | null => {
 
 export function isDone(s: AppState, d: Day): boolean {
   if (d.type === "draw") return !!s.draw;
-  const value = s.cloudReady ? s.cloudAnswers.find((a) => a.day_n === d.n && a.member_id === s.cloudMemberId)?.value : s.r[d.n];
+  const local = s.r[d.n];
+  const value = local !== undefined ? local : s.cloudReady ? s.cloudAnswers.find((a) => a.day_n === d.n && a.member_id === s.cloudMemberId)?.value : undefined;
   return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "";
 }
 export const unlocked = (s: AppState, d: Day) => isBoss(s) || d.n <= s.sim;

@@ -6,20 +6,20 @@ import { buildSlides, drawFrame, slidePhotos, totalDur, H, W, type Slide } from 
 import { dayOf } from "@/data/days";
 import { gozo, getImg, iconImg } from "@/lib/media";
 import { retoPhotos, winner } from "@/lib/rules";
-import { SFX, setMusicLevel, startMusic, stopMusic } from "@/lib/sound";
+import { SFX, setMusicLevel, startMusic, startRecordingAudio, stopMusic, stopRecordingAudio } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
 
-/* El videíto: se reproduce en un lienzo vertical con música. Al terminar queda el cartel como imagen
-   para guardarla; para TikTok o historias se graba la pantalla mientras corre. */
 export default function VideoView() {
   const { s, get, toast } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const recorderRef = useRef<MediaRecorder | null>(null);
+  const streamsRef = useRef<MediaStream[]>([]);
+  const recordingRef = useRef(false);
   const eng = useRef({ vt: 0, playing: false, raf: 0, last: 0, lastSlide: -1, slides: [] as Slide[], total: 1, still: false });
   const [label, setLabel] = useState("Reproducir");
   const [still, setStill] = useState<string | null>(null);
+  const [recording, setRecording] = useState(false);
 
-  // Cuando termina de cargar una foto o un dibujito, se vuelve a pintar el cuadro (si no está sonando)
-  // y, si el cartel ya quedó como imagen, se actualiza esa imagen.
   const renderRef = useRef<() => void>(() => undefined);
   const redraw = useCallback(() => {
     const e = eng.current;
@@ -49,8 +49,7 @@ export default function VideoView() {
   }, [get, redraw]);
   useEffect(() => { renderRef.current = render; }, [render]);
 
-  const syncLabel = () => setLabel(eng.current.playing ? "Pausar" : eng.current.vt >= eng.current.total - 0.05 ? "Ver otra vez" : "Reproducir");
-
+  const syncLabel = () => setLabel(recordingRef.current ? "Grabando el video…" : eng.current.playing ? "Pausar" : eng.current.vt >= eng.current.total - 0.05 ? "Ver otra vez" : "Reproducir");
   const endStill = () => {
     eng.current.still = true;
     try { setStill(canvasRef.current!.toDataURL("image/jpeg", 0.92)); } catch { setStill(null); }
@@ -62,6 +61,7 @@ export default function VideoView() {
     e.last = now;
     if (e.vt >= e.total) {
       e.vt = e.total; e.playing = false; stopMusic(); render(); endStill(); syncLabel();
+      if (recorderRef.current?.state === "recording") recorderRef.current.stop();
       return;
     }
     render();
@@ -83,7 +83,72 @@ export default function VideoView() {
   };
   const toggle = () => (eng.current.playing ? pause() : play());
 
-  // Preparar las escenas al entrar (y cuando cambian las respuestas, si no está sonando)
+  const showPoster = () => {
+    const e = eng.current;
+    e.playing = false; cancelAnimationFrame(e.raf); stopMusic(); e.vt = e.total;
+    render(); endStill(); syncLabel();
+  };
+  const downloadPoster = () => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    showPoster();
+    canvas.toBlob((blob) => {
+      if (!blob) { toast("No se pudo preparar el póster para descargar."); return; }
+      const url = URL.createObjectURL(blob), link = document.createElement("a");
+      link.href = url; link.download = "la-vecindad-poster-final.jpg"; link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      toast("Póster descargado");
+    }, "image/jpeg", 0.94);
+  };
+
+  const downloadVideo = () => {
+    const canvas = canvasRef.current;
+    if (!canvas || !("captureStream" in canvas) || typeof MediaRecorder === "undefined") {
+      toast("Este navegador no permite descargar el video. Puedes descargar el póster final.");
+      return;
+    }
+    try {
+      showPoster();
+      const canvasStream = canvas.captureStream(30);
+      streamsRef.current = [canvasStream];
+      const audioStream = s.sound === false ? null : startRecordingAudio();
+      if (audioStream) streamsRef.current.push(audioStream);
+      let gozoStream: MediaStream | null = null;
+      const mediaElement = gozo.el as (HTMLVideoElement & { captureStream?: () => MediaStream }) | null;
+      if (mediaElement?.captureStream) {
+        try { gozoStream = mediaElement.captureStream(); streamsRef.current.push(gozoStream); } catch { /* algunos navegadores bloquean la pista del video */ }
+      }
+      const tracks = [...canvasStream.getVideoTracks(), ...(audioStream?.getAudioTracks() || []), ...(gozoStream?.getAudioTracks() || [])];
+      const stream = new MediaStream(tracks);
+      const formats = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
+      const mimeType = formats.find((format) => MediaRecorder.isTypeSupported(format));
+      const recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+      const chunks: BlobPart[] = [];
+      recorder.ondataavailable = (event) => { if (event.data.size) chunks.push(event.data); };
+      recorder.onstop = () => {
+        stopMusic(); stopRecordingAudio();
+        streamsRef.current.forEach((item) => item.getTracks().forEach((track) => track.stop()));
+        streamsRef.current = [];
+        recorderRef.current = null; recordingRef.current = false; setRecording(false); syncLabel();
+        if (!chunks.length) { toast("No se pudo preparar el video para descargar."); return; }
+        const type = recorder.mimeType || "video/webm", ext = type.includes("mp4") ? "mp4" : "webm";
+        const url = URL.createObjectURL(new Blob(chunks, { type })), link = document.createElement("a");
+        link.href = url; link.download = `la-vecindad-video.${ext}`; link.click();
+        window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+        toast(`Video descargado en formato ${ext.toUpperCase()}`);
+      };
+      recorderRef.current = recorder;
+      recordingRef.current = true; setRecording(true);
+      recorder.start(250);
+      play();
+    } catch {
+      recordingRef.current = false; setRecording(false); stopMusic(); stopRecordingAudio();
+      streamsRef.current.forEach((item) => item.getTracks().forEach((track) => track.stop())); streamsRef.current = [];
+      recorderRef.current = null;
+      toast("No se pudo iniciar la descarga del video en este navegador.");
+    }
+  };
+
   useEffect(() => {
     const e = eng.current;
     if (e.playing) return;
@@ -91,7 +156,6 @@ export default function VideoView() {
     e.total = totalDur(e.slides);
     e.vt = 0;
     slidePhotos(s, e.slides).forEach((p) => getImg(p.src!, redraw));
-    // dibujitos de los espacios sin foto, listos antes de pintar
     [...e.slides.flatMap((sl) => [sl.photo, ...(sl.photos || [])]), ...retoPhotos(s)].forEach((p) => {
       if (p && !p.src && p.day) iconImg(dayOf(p.day).ic, "#FFFDF6", "#FFC918", redraw);
     });
@@ -102,7 +166,6 @@ export default function VideoView() {
     fonts.then(() => { if (!eng.current.playing) render(); });
   }, [s, render, redraw]);
 
-  // Si la persona llega desde el cierre del día 24, iniciar el video inmediatamente.
   useEffect(() => {
     if (sessionStorage.getItem("vecindad:autoplay-video") !== "1") return;
     sessionStorage.removeItem("vecindad:autoplay-video");
@@ -111,43 +174,58 @@ export default function VideoView() {
 
   useEffect(() => () => {
     const e = eng.current;
-    e.playing = false;
-    cancelAnimationFrame(e.raf);
-    stopMusic();
-    gozo.el?.pause();
+    e.playing = false; cancelAnimationFrame(e.raf); stopMusic(); stopRecordingAudio(); gozo.el?.pause();
+    if (recorderRef.current?.state === "recording") recorderRef.current.stop();
+    streamsRef.current.forEach((item) => item.getTracks().forEach((track) => track.stop()));
   }, []);
 
   const encounterDate = winner(s);
-  const caption = `Este diciembre abrimos una ventanita por día en ${s.room}: fotos, recuerdos y votaciones para cuadrar nuestro encuentro${encounterDate == null ? "" : ` del ${encounterDate} de diciembre`}.`;
+  const caption = `Este diciembre revivimos la magia de La Vecindad${encounterDate == null ? "" : ` y nos vemos el ${encounterDate} de diciembre`}. ¡Mira nuestro video! 🎄❤️`;
+  const beginAgain = () => { eng.current.vt = 0; play(); };
 
   return (
-    <section>
-      <div className="memo">
-        <div className="frame">
-          <canvas ref={canvasRef} width={W} height={H} role="img" aria-label="Video resumen de la sala" hidden={!!still} onClick={toggle} />
-          {still && (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={still} alt="Cartel pintado estilo tienda de barrio con las fotos de la sala y los datos del encuentro" onClick={() => { eng.current.vt = 0; play(); }} />
-          )}
-        </div>
-        <div className="card">
-          <h2>El videíto del encuentro</h2>
-          <p>El día del encuentro, su muñequita saluda y cuenta todo lo que pasó en la vecindad: quién entró, qué respondió cada una, quién ganó cada votación, las fotos, y al final el cartel con la fecha y el lugar. Lo que usted responda en las ventanitas entra al video.</p>
-          <div className="row">
-            <button className="btn" type="button" onClick={toggle}>{label}</button>
-            <button className="btn alt" type="button" onClick={() => { eng.current.vt = 0; play(); }}>Desde el inicio</button>
-            <button className="btn alt" type="button" onClick={() => { const e = eng.current; e.playing = false; cancelAnimationFrame(e.raf); stopMusic(); e.vt = e.total; render(); endStill(); syncLabel(); }}>Ir al cartel final</button>
+    <section className="video-page">
+      <header className="video-heading">
+        <span className="video-kicker">ADVIENTO ENTRE AMIGAS · 2026</span>
+        <h1>El videíto del encuentro</h1>
+        <p>Un resumen de lo que compartieron en La Vecindad.</p>
+      </header>
+
+      <div className="video-layout">
+        <div className="video-main">
+          <div className="frame video-frame">
+            <canvas ref={canvasRef} width={W} height={H} role="img" aria-label="Video resumen de la sala" hidden={!!still} onClick={toggle} />
+            {still && <img src={still} alt="Póster final del video de La Vecindad" />}
+            <button className="video-play" type="button" aria-label={still ? "Reproducir video" : label} onClick={toggle} disabled={recording}>
+              {eng.current.playing ? <span aria-hidden="true">Ⅱ</span> : <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14l11-7z" /></svg>}
+            </button>
           </div>
-          <h3>Para compartir</h3>
-          <ul>
-            <li><b>TikTok, historias de Instagram y Facebook:</b> grabe la pantalla mientras corre el video (está en formato vertical).</li>
-            <li><b>El cartel final:</b> vaya al cartel, mantenga presionada la imagen (o clic derecho) y guárdela.</li>
-            <li><b>WhatsApp:</b> envíe el video grabado o el cartel al grupo, con el texto de abajo.</li>
-          </ul>
-          <div className="capbox">{caption}</div>
-          <div className="row">
-            <button className="btn alt sm" type="button" onClick={() => copyText(caption, toast)}>Copiar texto</button>
-            <a className="btn alt sm" href={"https://wa.me/?text=" + encodeURIComponent(caption)} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
+          <div className="video-controls">
+            <button className="btn alt" type="button" onClick={beginAgain} disabled={recording}>Ver de nuevo</button>
+            <button className="btn alt" type="button" onClick={showPoster} disabled={recording}>Ir al cartel final</button>
+          </div>
+          <div className="video-downloads">
+            <button className="btn" type="button" onClick={downloadVideo} disabled={recording || eng.current.playing}>{recording ? "Preparando video…" : "Descargar video"}</button>
+            <button className="btn alt" type="button" onClick={downloadPoster} disabled={recording}>Descargar póster final</button>
+          </div>
+          <p className="video-format-note">El video se descarga como archivo MP4 o WebM, según lo que admita tu navegador. El póster se descarga como imagen JPG.</p>
+        </div>
+
+        <div className="video-share">
+          <h2>¿Cómo compartirlo?</h2>
+          <ol className="share-steps">
+            <li><span>1</span><b>Descarga</b><small>el video o el póster</small></li>
+            <li><span>2</span><b>Copia el texto</b><small>para acompañarlo</small></li>
+            <li><span>3</span><b>Abre WhatsApp</b><small>y elige el grupo</small></li>
+            <li><span>4</span><b>¡Envíalo!</b><small>para revivir el recuerdo</small></li>
+          </ol>
+          <div className="video-caption">
+            <h3>Mensaje para enviar</h3>
+            <p>{caption}</p>
+          </div>
+          <div className="video-share-actions">
+            <button className="btn" type="button" onClick={() => copyText(caption, toast)}>Copiar texto</button>
+            <a className="btn video-whatsapp" href={"https://wa.me/?text=" + encodeURIComponent(caption)} target="_blank" rel="noopener noreferrer">Abrir WhatsApp</a>
           </div>
         </div>
       </div>
