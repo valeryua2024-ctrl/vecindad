@@ -11,6 +11,7 @@ import type { FaceCrop } from "@/lib/state";
 export default function FaceSettings() {
   const { s, update, toast } = useApp();
   const [saving, setSaving] = useState(false);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
   const face = s.face;
   const assigned = CHARACTER_TEMPLATES.find((item) => item.id === (s.characterId || s.av.templateId));
   const setFaceCrop = (value: string, source: string, crop: FaceCrop, dimensions: { w: number; h: number }) => {
@@ -31,9 +32,10 @@ export default function FaceSettings() {
     } finally { setSaving(false); }
   };
   return <div className="face-settings-content">
-    {assigned && <p className="assigned-character"><span>Personaje asignado al azar:</span><strong>{assigned.name}</strong></p>}
-    <div className="character-preview"><AvatarCanvas look={{ ...s.av, templateId: s.characterId || s.av.templateId, face }} px={220} /></div>
-    <FacePhotoPicker face={face} faceSrc={s.faceSrc || null} crop={s.fc || null} dimensions={s.fd || null} onFace={setFaceCrop} onError={toast} />
+    <div className="character-preview" ref={setStage}>
+      <AvatarCanvas look={{ ...s.av, templateId: s.characterId || s.av.templateId, face }} px={220} />
+    </div>
+    <FacePhotoPicker face={face} faceSrc={s.faceSrc || null} crop={s.fc || null} dimensions={s.fd || null} faceWindow={assigned?.face} stage={stage} onFace={setFaceCrop} onError={toast} />
     <button className="btn" type="button" disabled={saving || !face} onClick={() => void save()}>{saving ? "Guardando…" : "Guardar mi foto"}</button>
   </div>;
 }
