@@ -38,6 +38,7 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
   const [crop, setCrop] = useState<FaceCrop | null>(savedCrop);
   const [dimensions, setDimensions] = useState<Dimensions | null>(savedDimensions);
   const [baseWidth, setBaseWidth] = useState(savedCrop?.w || 0);
+  const [showGestureGuide, setShowGestureGuide] = useState(Boolean(face));
 
   useEffect(() => {
     cropRef.current = crop;
@@ -51,6 +52,7 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
       setCrop(savedCrop);
       setDimensions(savedDimensions);
       setBaseWidth(savedCrop?.w || 0);
+      setShowGestureGuide(true);
     }
   }, [faceSrc, savedCrop, savedDimensions]);
 
@@ -92,6 +94,7 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
       setCrop(next);
       setDimensions(size);
       setBaseWidth(next.w);
+      setShowGestureGuide(true);
       await apply(src, next, size);
     } catch (error) {
       onError(error instanceof Error ? error.message : "No pude abrir esa foto. Pruebe con otra.");
@@ -101,6 +104,7 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
   const pointerDown = (event: ReactPointerEvent<HTMLDivElement>) => {
     const currentCrop = cropRef.current;
     if (!sourceRef.current || !currentCrop || !dimensionsRef.current || !faceWindow) return;
+    setShowGestureGuide(false);
     event.preventDefault();
     event.currentTarget.setPointerCapture(event.pointerId);
     pointers.current.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -181,9 +185,21 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
           onPointerUp={pointerEnd}
           onPointerCancel={pointerEnd}
         />
+        {showGestureGuide && <div className="face-gesture-guide" aria-hidden="true" onAnimationEnd={() => setShowGestureGuide(false)}>
+          <span className="face-guide-hand">
+            <svg viewBox="0 0 72 72" focusable="false">
+              <path d="M25 39V20c0-5 7-5 7 0v12-19c0-5 7-5 7 0v19-16c0-5 7-5 7 0v16-10c0-5 7-5 7 0v19c0 12-8 20-20 20h-2c-7 0-12-4-15-11l-5-12c-1-4 4-6 6-2l5 8" />
+              <path className="face-guide-cuff" d="m16 52 8-3" />
+            </svg>
+          </span>
+          <span className="face-guide-phrases">
+            <span>Arrastra de derecha a izquierda</span>
+            <span>Pellizca para acercar</span>
+          </span>
+        </div>}
         <div className="face-stage-rotate" role="group" aria-label="Girar la foto">
-          <button type="button" aria-label="Girar un poco a la izquierda" onClick={() => void apply(source, { ...crop, rotation: ((crop.rotation || 0) - 5 + 360) % 360 }, dimensions)}>↶</button>
-          <button type="button" aria-label="Girar un poco a la derecha" onClick={() => void apply(source, { ...crop, rotation: ((crop.rotation || 0) + 5) % 360 }, dimensions)}>↷</button>
+          <button type="button" aria-label="Girar un poco a la izquierda" onClick={() => { setShowGestureGuide(false); void apply(source, { ...crop, rotation: ((crop.rotation || 0) - 5 + 360) % 360 }, dimensions); }}>↶</button>
+          <button type="button" aria-label="Girar un poco a la derecha" onClick={() => { setShowGestureGuide(false); void apply(source, { ...crop, rotation: ((crop.rotation || 0) + 5) % 360 }, dimensions); }}>↷</button>
         </div>
       </>,
       stage,
