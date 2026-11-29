@@ -801,6 +801,8 @@ body { background-image: none; color: var(--ink); }
 .join-step-content { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .24s var(--ease), opacity .2s var(--ease), margin .24s var(--ease); }
 .join-step-content > * { min-height: 0; }
 .join-step:not([data-active="true"]) .join-step-content { margin-top: 4px; }
+.join-step[data-complete="true"]:not([data-active="true"]) .join-step-content { display: none; }
+.join-step:not([data-active="true"]) .join-character-content { display: none; }
 .join-step input[type="text"] {
   width: 100%;
   min-height: 54px;
@@ -843,6 +845,13 @@ body { background-image: none; color: var(--ink); }
 }
 .join-photo-slot .photo-upload:hover { background: rgba(23,71,181,.08); }
 .join-photo-hint { grid-column: 2; color: var(--muted); font-size: .9rem; line-height: 1.3; }
+.join-character-content { gap: 12px; padding-top: 10px; }
+.join-character-name { color: var(--blue); font-size: 1.05rem; font-weight: 650; line-height: 1.4; text-align: center; }
+.join-character-preview { width: 100%; min-height: 270px; max-height: 42vh; border: 2px solid rgba(23,71,181,.22); border-radius: 22px; background: rgba(255,253,246,.9); }
+.join-character-preview canvas { height: min(38vh, 320px); }
+.join-character-content > .face-photo-picker { align-items: center; }
+.join-character-content > .face-photo-picker .photo-upload { min-height: 48px; border: 2px solid var(--blue); border-radius: 999px; background: var(--cream); color: var(--blue); font-size: 1rem; }
+.join-character-content > .face-photo-picker .photo-upload:hover { background: #fffdf6; }
 .join-entry-content { margin-top: 12px; }
 .join-enter {
   display: flex;
@@ -887,6 +896,9 @@ body { background-image: none; color: var(--ink); }
   .join-step[data-active="true"] .join-photo-slot { min-height: 100px; padding: 10px 12px; }
   .join-photo-icon { width: 38px; }
   .join-photo-hint { font-size: .82rem; }
+  .join-character-preview { min-height: 235px; max-height: 38vh; }
+  .join-character-preview canvas { height: min(34vh, 280px); }
+  .join-character-name { font-size: .98rem; }
   .join-enter { min-height: 58px; font-size: 1.2rem; }
 }
 @media (prefers-reduced-motion: reduce) {

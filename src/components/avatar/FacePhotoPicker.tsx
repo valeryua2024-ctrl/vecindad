@@ -17,13 +17,15 @@ const clamp = (value: number, min: number, max: number) => Math.min(max, Math.ma
 const midpoint = (a: Point, b: Point): Point => ({ x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 });
 const distance = (a: Point, b: Point) => Math.hypot(a.x - b.x, a.y - b.y);
 
-export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimensions: savedDimensions, faceWindow, stage, onFace, onError }: {
+export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimensions: savedDimensions, faceWindow, stage, disabled = false, onAdjustmentComplete, onFace, onError }: {
   face: string | null;
   faceSrc: string | null;
   crop: FaceCrop | null;
   dimensions: Dimensions | null;
   faceWindow?: FaceWindow;
   stage?: HTMLDivElement | null;
+  disabled?: boolean;
+  onAdjustmentComplete?: () => void;
   onFace: (face: string, source: string, crop: FaceCrop, dimensions: Dimensions) => void;
   onError: (message: string) => void;
 }) {
@@ -155,7 +157,10 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
       if (!first || !second) return;
       const currentDistance = Math.max(1, distance(first, second));
       const pinchRatio = currentDistance / currentGesture.distance;
-      if (guideStepRef.current === "pinch" && (pinchRatio >= 1.12 || pinchRatio <= 0.88)) updateGuideStep(null);
+      if (guideStepRef.current === "pinch" && (pinchRatio >= 1.12 || pinchRatio <= 0.88)) {
+        updateGuideStep(null);
+        onAdjustmentComplete?.();
+      }
       const center = midpoint(first, second);
       const minWidth = (baseWidth || currentGesture.base.w) / 2.4;
       const maxWidth = (baseWidth || currentGesture.base.w) / 0.55;
@@ -188,7 +193,7 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
 
   return <div className="face-photo-picker">
     <input ref={fileRef} type="file" accept="image/*" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); event.target.value = ""; }} />
-    <button className="btn photo-upload" type="button" onClick={() => fileRef.current?.click()}>{face ? "Cambiar foto" : "Subir foto de la cara"}</button>
+    <button className="btn photo-upload" type="button" disabled={disabled} onClick={() => fileRef.current?.click()}>{face ? "Cambiar foto" : "Subir foto de la cara"}</button>
     {stage && source && crop && dimensions && faceWindow && createPortal(
       <>
         <div

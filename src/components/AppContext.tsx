@@ -23,6 +23,7 @@ interface AppApi {
   update: (fn: (draft: AppState) => void) => void;
   /** Guarda la respuesta del día y, si es la primera vez, muestra la frase chistosa */
   answer: (d: Day, value: Answer | undefined) => void;
+  reserveSharedCharacter: (code: string, name: string, faceData: string) => Promise<void>;
   joinSharedRoom: (code: string, name: string, faceData: string) => Promise<void>;
   createSharedRoom: (roomName: string, ownerName: string) => Promise<void>;
   renameSharedRoom: (roomName: string) => Promise<void>;
@@ -170,6 +171,24 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     }
   }, [update, afterAnswer, toast]);
 
+  const reserveSharedCharacter = useCallback(async (code: string, name: string, faceData: string) => {
+    if (!cloudConfigured) throw new Error("La sala compartida todavía no está configurada.");
+    const room = await joinCloudRoom(code, name, faceData);
+    update((x) => {
+      x.name = name.trim();
+      x.room = room.room_name;
+      x.role = "invitada";
+      x.cloudRoomId = room.room_id;
+      x.cloudRoomCode = room.code;
+      x.cloudMemberId = room.member_id;
+      x.characterId = room.character_id;
+      x.face = faceData;
+      x.av.templateId = room.character_id;
+      x.cloudRole = room.role;
+      x.cloudReady = false;
+    });
+  }, [update]);
+
   const joinSharedRoom = useCallback(async (code: string, name: string, faceData: string) => {
     if (!cloudConfigured) throw new Error("La sala compartida todavía no está configurada.");
     const room = await joinCloudRoom(code, name, faceData);
@@ -262,9 +281,9 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
   useEffect(() => { setSoundEnabled(s.sound !== false); }, [s.sound]);
 
   const api = useMemo<AppApi>(() => ({
-    s, get, update, answer, joinSharedRoom, createSharedRoom, renameSharedRoom, startAnotherRoom, afterAnswer, reset, view, go, calMode, setCalMode, openDay, registerOpener, showDay, goHome,
+    s, get, update, answer, reserveSharedCharacter, joinSharedRoom, createSharedRoom, renameSharedRoom, startAnotherRoom, afterAnswer, reset, view, go, calMode, setCalMode, openDay, registerOpener, showDay, goHome,
     toast, boom, celebrate, jokeDay, closeJoke, fxRef,
-  }), [s, get, update, answer, joinSharedRoom, createSharedRoom, renameSharedRoom, startAnotherRoom, afterAnswer, reset, view, go, calMode, openDay, registerOpener, showDay, goHome, toast, boom, celebrate, jokeDay, closeJoke]);
+  }), [s, get, update, answer, reserveSharedCharacter, joinSharedRoom, createSharedRoom, renameSharedRoom, startAnotherRoom, afterAnswer, reset, view, go, calMode, openDay, registerOpener, showDay, goHome, toast, boom, celebrate, jokeDay, closeJoke]);
 
   return (
     <Ctx.Provider value={api}>

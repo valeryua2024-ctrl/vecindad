@@ -1,29 +1,50 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useApp } from "../AppContext";
 import FacePhotoPicker from "../avatar/FacePhotoPicker";
+import AvatarCanvas from "../ui/AvatarCanvas";
+import { CHARACTER_TEMPLATES } from "@/data/character-templates";
 import { dayOf } from "@/data/days";
 import { isDone } from "@/lib/rules";
 import { cloudErrorMessage } from "@/lib/cloud";
 import type { FaceCrop } from "@/lib/state";
 
-type JoinStep = 1 | 2 | 3;
+type JoinStep = 1 | 2 | 3 | 4;
 
 /* El enlace de invitación lleva a este ingreso guiado: nombre, foto y entrada. */
 export default function JoinView() {
-  const { s, get, update, toast, boom, openDay, joinSharedRoom } = useApp();
-  const [name, setName] = useState("");
+  const { s, get, update, toast, boom, openDay, reserveSharedCharacter, joinSharedRoom } = useApp();
+  const [name, setName] = useState(() => s.cloudMemberId ? s.name : "");
   const [joining, setJoining] = useState(false);
-  const [face, setFace] = useState<string | null>(null);
-  const [activeStep, setActiveStep] = useState<JoinStep>(1);
+  const [preparingCharacter, setPreparingCharacter] = useState(false);
+  const [face, setFace] = useState<string | null>(() => s.cloudMemberId ? s.face : null);
+  const [stage, setStage] = useState<HTMLDivElement | null>(null);
+  const [activeStep, setActiveStep] = useState<JoinStep>(() => s.cloudMemberId && s.face ? 3 : 1);
+  const reservationPending = useRef(false);
   const hasName = Boolean(name.trim());
-  const canEnter = hasName && Boolean(face);
+  const characterId = s.characterId || s.av.templateId;
+  const assigned = CHARACTER_TEMPLATES.find((item) => item.id === characterId) || CHARACTER_TEMPLATES[0];
+  const hasCharacter = Boolean(characterId) && (!s.inviteCode || Boolean(s.cloudMemberId));
+  const canAdjustCharacter = hasName && Boolean(face) && hasCharacter && !preparingCharacter;
+  const canEnter = canAdjustCharacter;
 
   const setFaceCrop = (value: string, source: string, crop: FaceCrop, dimensions: { w: number; h: number }) => {
+    const newPhoto = source !== (s.faceSrc || null);
     setFace(value);
     update((x) => { x.face = value; x.faceSrc = source; x.fc = crop; x.fd = dimensions; });
-    setActiveStep(3);
+    if (s.inviteCode && !s.cloudRoomId && !reservationPending.current) {
+      reservationPending.current = true;
+      setPreparingCharacter(true);
+      void reserveSharedCharacter(s.inviteCode, name.trim(), value).then(() => {
+        setActiveStep(3);
+      }).catch((error: unknown) => {
+        reservationPending.current = false;
+        toast(`No se pudo asignar tu personaje: ${cloudErrorMessage(error, "inténtalo de nuevo")}`);
+      }).finally(() => setPreparingCharacter(false));
+      return;
+    }
+    if ((!s.inviteCode || s.cloudMemberId) && newPhoto) setActiveStep(3);
   };
 
   const enter = async () => {
@@ -32,9 +53,9 @@ export default function JoinView() {
       setActiveStep(1);
       return toast("Escriba su nombre pa' poder entrar");
     }
-    if (!face) {
+    if (!face || !hasCharacter) {
       setActiveStep(2);
-      return toast("Suba una foto de su cara para el personaje");
+      return toast("Primero carga tu foto y acomoda el personaje que te tocó");
     }
     if (s.inviteCode) {
       setJoining(true);
@@ -98,7 +119,7 @@ export default function JoinView() {
         </section>
 
         <section {...stepProps(2, Boolean(face))}>
-          <button className="join-step-heading" type="button" onClick={() => setActiveStep(2)} aria-expanded={activeStep === 2}>
+          <button className="join-step-heading" type="button" onClick={() => setActiveStep(2)} disabled={!hasName || preparingCharacter} aria-expanded={activeStep === 2}>
             <span className="join-step-number" aria-hidden="true">{face ? "✓" : "2"}</span>
             <span className="join-step-label">Sube aquí tu foto</span>
             {face && activeStep !== 2 && <span className="join-step-status">Foto lista</span>}
@@ -108,15 +129,30 @@ export default function JoinView() {
               <span className="join-photo-icon" aria-hidden="true">
                 <svg viewBox="0 0 48 48" focusable="false"><rect x="5" y="7" width="38" height="34" rx="4"/><circle cx="32" cy="17" r="4"/><path d="m8 35 11-12 8 8 5-5 8 9"/></svg>
               </span>
-              <FacePhotoPicker face={face} faceSrc={s.faceSrc || null} crop={s.fc || null} dimensions={s.fd || null} onFace={setFaceCrop} onError={toast} />
-              <span className="join-photo-hint" aria-live="polite">{face ? "¡Listo! Tu foto quedó cargada." : "Toca para elegir una foto de tu cara"}</span>
+              <FacePhotoPicker face={face} faceSrc={s.faceSrc || null} crop={s.fc || null} dimensions={s.fd || null} disabled={!hasName || preparingCharacter} onFace={setFaceCrop} onError={toast} />
+              <span className="join-photo-hint" aria-live="polite">{preparingCharacter ? "Buscando un personaje libre para ti…" : face ? "¡Listo! Tu foto quedó cargada." : "Toca para elegir una foto de tu cara"}</span>
             </div>
           </div>
         </section>
 
-        <section {...stepProps(3, canEnter)}>
-          <button className="join-step-heading" type="button" onClick={() => setActiveStep(3)} aria-expanded={activeStep === 3}>
+        <section {...stepProps(3, hasCharacter && Boolean(face))}>
+          <button className="join-step-heading" type="button" onClick={() => setActiveStep(3)} disabled={!canAdjustCharacter} aria-expanded={activeStep === 3}>
             <span className="join-step-number" aria-hidden="true">3</span>
+            <span className="join-step-label">Acomoda tu personaje</span>
+            {hasCharacter && activeStep !== 3 && <span className="join-step-status">Te tocó al azar</span>}
+          </button>
+          <div className="join-step-content join-character-content">
+            <p className="join-character-name">Te tocó: <strong>{assigned.name}</strong>. Mueve y pellizca tu foto para acomodarla.</p>
+            <div className="character-preview join-character-preview" ref={setStage}>
+              <AvatarCanvas look={{ ...s.av, templateId: characterId || assigned.id, face }} px={260} />
+            </div>
+            <FacePhotoPicker face={face} faceSrc={s.faceSrc || null} crop={s.fc || null} dimensions={s.fd || null} faceWindow={assigned.face} stage={stage} onAdjustmentComplete={() => setActiveStep(4)} onFace={setFaceCrop} onError={toast} />
+          </div>
+        </section>
+
+        <section {...stepProps(4, false)}>
+          <button className="join-step-heading" type="button" onClick={() => setActiveStep(4)} disabled={!canEnter} aria-expanded={activeStep === 4}>
+            <span className="join-step-number" aria-hidden="true">4</span>
             <span className="join-step-label">Entra a la vecindad</span>
           </button>
           <div className="join-step-content join-entry-content">

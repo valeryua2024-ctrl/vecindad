@@ -127,7 +127,9 @@ export const localRepository: RoomRepository = {
         const inviteCode = typeof window === "undefined" ? null : new URLSearchParams(window.location.search).get("sala");
         if (inviteCode) {
           const normalizedCode = inviteCode.trim().toUpperCase();
-          if (joined.cloudReady && joined.cloudRoomId && joined.cloudRoomCode?.toUpperCase() === normalizedCode) return joined;
+          if (joined.cloudRoomId && joined.cloudRoomCode?.toUpperCase() === normalizedCode && (
+            joined.cloudReady || (joined.role === "invitada" && Boolean(joined.cloudMemberId))
+          )) return joined;
           return { ...freshState(), role: "invitada", inviteCode: normalizedCode };
         }
         return joined;

@@ -21,7 +21,7 @@ import { cloudConfigured } from "@/lib/cloud";
 function Screens() {
   const { s, view, fxRef } = useApp();
   const guest = s.role === "invitada";
-  const needsEntry = cloudConfigured && !s.cloudReady && !s.cloudRoomId;
+  const needsEntry = cloudConfigured && s.role === "invitada" && !s.cloudReady;
   const needsCharacter = cloudConfigured && s.cloudReady && s.setupStep === "character";
   const framedSections = view === "calendario" || view === "encuentro";
   return (
