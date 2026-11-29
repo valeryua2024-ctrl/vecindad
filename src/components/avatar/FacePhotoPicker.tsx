@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type KeyboardEvent as ReactKeyboardEvent } from "react";
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { createPortal } from "react-dom";
 import { cropFace, findFace, initialCrop, loadPhoto } from "@/lib/face";
 import type { FaceCrop } from "@/lib/state";
@@ -167,45 +167,25 @@ export default function FacePhotoPicker({ face, faceSrc, crop: savedCrop, dimens
     }
   };
 
-  const keyboardAdjust = (event: ReactKeyboardEvent<HTMLDivElement>) => {
-    const current = cropRef.current, size = dimensionsRef.current, src = sourceRef.current;
-    if (!current || !size || !src) return;
-    const step = Math.max(1, current.w * 0.035);
-    let next: FaceCrop | null = null;
-    if (event.key === "ArrowLeft") next = { ...current, cx: clamp(current.cx + step, 0, size.w) };
-    if (event.key === "ArrowRight") next = { ...current, cx: clamp(current.cx - step, 0, size.w) };
-    if (event.key === "ArrowUp") next = { ...current, cy: clamp(current.cy + step, 0, size.h) };
-    if (event.key === "ArrowDown") next = { ...current, cy: clamp(current.cy - step, 0, size.h) };
-    if (event.key === "+" || event.key === "=") next = { ...current, w: Math.max((baseWidth || current.w) / 2.4, current.w / 1.08) };
-    if (event.key === "-") next = { ...current, w: Math.min((baseWidth || current.w) / 0.55, current.w * 1.08) };
-    if (next) { event.preventDefault(); void apply(src, next, size); }
-  };
-
   return <div className="face-photo-picker">
     <input ref={fileRef} type="file" accept="image/*" hidden onChange={(event) => { const file = event.target.files?.[0]; if (file) void upload(file); event.target.value = ""; }} />
     <button className="btn photo-upload" type="button" onClick={() => fileRef.current?.click()}>{face ? "Cambiar foto" : "Subir foto de la cara"}</button>
-    {source && crop && dimensions && baseWidth > 0 && <div className="face-adjustments">
-      <label className="adj"><span>Acercar o alejar</span><input aria-label="Zoom de la cara" type="range" min="0.55" max="2.4" step="0.01" value={baseWidth / crop.w} onChange={(event) => void apply(source, { ...crop, w: baseWidth / Number(event.target.value) }, dimensions)} /></label>
-      <label className="adj"><span>Mover izquierda/derecha</span><input aria-label="Mover la cara a los lados" type="range" min="0" max={dimensions.w} step="1" value={crop.cx} onChange={(event) => void apply(source, { ...crop, cx: Number(event.target.value) }, dimensions)} /></label>
-      <label className="adj"><span>Mover arriba/abajo</span><input aria-label="Mover la cara arriba o abajo" type="range" min="0" max={dimensions.h} step="1" value={crop.cy} onChange={(event) => void apply(source, { ...crop, cy: Number(event.target.value) }, dimensions)} /></label>
-      <div className="face-rotate" aria-label="Girar la foto">
-        <span>Girar</span>
-        <button type="button" aria-label="Girar a la izquierda" onClick={() => void apply(source, { ...crop, rotation: ((crop.rotation || 0) - 5 + 360) % 360 }, dimensions)}>↶</button>
-        <button type="button" aria-label="Girar a la derecha" onClick={() => void apply(source, { ...crop, rotation: ((crop.rotation || 0) + 5) % 360 }, dimensions)}>↷</button>
-      </div>
-    </div>}
     {stage && source && crop && dimensions && faceWindow && createPortal(
-      <div
-        className="face-gesture-layer"
-        role="group"
-        tabIndex={0}
-        aria-label="Arrastre la foto para acomodarla o pellizque para acercar y alejar. También puede usar las flechas y las teclas más y menos."
-        onPointerDown={pointerDown}
-        onPointerMove={pointerMove}
-        onPointerUp={pointerEnd}
-        onPointerCancel={pointerEnd}
-        onKeyDown={keyboardAdjust}
-      />,
+      <>
+        <div
+          className="face-gesture-layer"
+          role="group"
+          aria-label="Arrastre la foto para acomodarla o pellizque para acercar y alejar."
+          onPointerDown={pointerDown}
+          onPointerMove={pointerMove}
+          onPointerUp={pointerEnd}
+          onPointerCancel={pointerEnd}
+        />
+        <div className="face-stage-rotate" role="group" aria-label="Girar la foto">
+          <button type="button" aria-label="Girar un poco a la izquierda" onClick={() => void apply(source, { ...crop, rotation: ((crop.rotation || 0) - 5 + 360) % 360 }, dimensions)}>↶</button>
+          <button type="button" aria-label="Girar un poco a la derecha" onClick={() => void apply(source, { ...crop, rotation: ((crop.rotation || 0) + 5) % 360 }, dimensions)}>↷</button>
+        </div>
+      </>,
       stage,
     )}
   </div>;
