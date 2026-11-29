@@ -707,6 +707,7 @@ body { background-image: none; color: var(--ink); }
 
 /* Nuestro encuentro: resumen de acuerdos con la composición de la nueva guía. */
 .encounter-page { width: 100%; }
+.wrap:has(.encounter-page) { background-image: none; }
 .encounter-card { display: flex; flex-direction: column; gap: 14px; padding: 12px 0 24px; border: 0; background: transparent; box-shadow: none; }
 .encounter-title {
   align-self: center;
@@ -738,10 +739,10 @@ body { background-image: none; color: var(--ink); }
   background: #78c9dc;
   box-shadow: 0 0 0 2px rgba(23,69,142,.12);
 }
-.encounter-character canvas { display: block; width: 128%; height: auto; max-width: none; transform: translateY(8%); }
+.encounter-character canvas { display: block; width: auto; height: 88%; max-width: 88%; transform: none; }
 .encounter-copy { min-width: 0; flex: 1; }
 .encounter-copy h2 { margin: 0 0 8px; color: var(--blue); font-size: clamp(1.15rem, 4.4vw, 1.75rem); line-height: 1.16; }
-.encounter-copy p { margin: 0; color: var(--ink-2); font-size: clamp(.95rem, 3.4vw, 1.1rem); line-height: 1.4; }
+.encounter-copy h2 { margin: 0; }
 .encounter-list { overflow: hidden; border-radius: 25px; background: var(--cream); box-shadow: 0 4px 0 rgba(155, 105, 16, .2); }
 .enc-row { display: grid; grid-template-columns: minmax(110px, 32%) minmax(0, 1fr); align-items: center; gap: 4px 14px; min-height: 72px; padding: 14px clamp(14px, 4vw, 26px); border-bottom: 1px solid rgba(177, 139, 55, .22); }
 .enc-row:last-child { border-bottom: 0; }
@@ -750,11 +751,12 @@ body { background-image: none; color: var(--ink); }
 .enc-value small { display: block; margin-top: 5px; color: var(--ink-2); font-size: clamp(.9rem, 3.2vw, 1.05rem); font-weight: 450; line-height: 1.4; }
 .enc-pending { color: var(--ink-2); font-weight: 500; }
 .enc-disclosure { display: block; padding: 0; }
-.enc-disclosure summary { display: grid; grid-template-columns: minmax(110px, 32%) minmax(0, 1fr) 28px; align-items: center; gap: 8px 14px; min-height: 72px; padding: 12px clamp(14px, 4vw, 26px); cursor: pointer; list-style: none; }
+.enc-disclosure summary { display: grid; grid-template-columns: minmax(110px, 32%) minmax(0, 1fr) 28px; align-items: center; gap: 8px 14px; min-height: 72px; padding: 12px clamp(14px, 4vw, 26px); cursor: pointer; list-style: none; font-family: var(--body); letter-spacing: normal; text-transform: none; }
 .enc-disclosure summary::-webkit-details-marker { display: none; }
 .enc-chevron { width: 25px; height: 25px; fill: none; stroke: var(--blue); stroke-width: 3.4; stroke-linecap: round; stroke-linejoin: round; transition: transform .16s ease; }
 .enc-disclosure[open] .enc-chevron { transform: rotate(90deg); }
 .enc-detail { margin: -4px 48px 16px calc(clamp(14px, 4vw, 26px) + 32% + 14px); color: var(--ink-2); font-size: 1rem; line-height: 1.45; }
+.enc-label, .enc-value { font-family: var(--body); letter-spacing: normal; text-transform: none; }
 .encounter-notice { align-self: center; margin: 12px 0 0; padding: 14px 32px; border: 3px solid var(--ink); border-radius: 40px; background: var(--red); box-shadow: 0 5px 0 var(--red-dk); color: #fff9ed; font-size: clamp(1rem, 4vw, 1.3rem); font-weight: 800; text-align: center; }
 
 @media (max-width: 400px) {

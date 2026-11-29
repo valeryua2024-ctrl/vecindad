@@ -37,23 +37,26 @@ export default function EncounterView() {
       <div className="card encounter-card">
         <h1 className="encounter-title" id="encounter-title">La Vecindad</h1>
         <div className="encounter-intro">
-          <div className="encounter-character" aria-label="Su personaje en La Vecindad">
+          <div className="encounter-character" aria-label="Su personaje completo en La Vecindad">
             <AvatarCanvas look={myLook(s)} px={200} />
           </div>
           <div className="encounter-copy">
             <h2>¡En La Vecindad todas somos parte de la magia!</h2>
-            <p>El plan se arma con lo que respondemos entre todas. Gana la fecha en que más podemos, y el presupuesto se ajusta al máximo más bajo que alguien marcó. Aquí nadie queda por fuera.</p>
           </div>
         </div>
 
         <div className="encounter-list">
-          {staticRow(
+          {detailRow(
             "Fecha",
-            known ? `${weekday(w)} ${w} de diciembre` : <>Votación abierta <small>Va ganando el {w} con {votes(s, 3)} de 6.</small></>,
-            known ? "La dueña del aviso la anunció en el grupo de WhatsApp el día 4." : "La dueña del aviso la anuncia en el grupo de WhatsApp el día 4.",
+            3,
+            known ? `${weekday(w)} ${w} de diciembre` : "Votación abierta",
+            known
+              ? "La dueña del aviso la anunció en el grupo de WhatsApp el día 4."
+              : `Va ganando el ${weekday(w)} ${w} de diciembre, con ${votes(s, 3)} de 6 votos. La dueña la anuncia en el grupo de WhatsApp el día 4.`,
           )}
-          {staticRow(
+          {detailRow(
             "Presupuesto",
+            9,
             <>Hasta {money(budgetMax(s))} por persona</>,
             "Es el máximo más bajo que alguien marcó, para que nadie quede por fuera. Nadie ve cuánto marcó cada una.",
           )}
