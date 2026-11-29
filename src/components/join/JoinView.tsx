@@ -109,10 +109,11 @@ export default function JoinView() {
               value={name}
               maxLength={48}
               onFocus={() => setActiveStep(1)}
+              onBlur={() => { if (name.trim()) setActiveStep(2); }}
               onChange={(event) => {
                 const value = event.target.value;
                 setName(value);
-                setActiveStep(value.trim() ? 2 : 1);
+                if (!value.trim()) setActiveStep(1);
               }}
             />
           </div>
