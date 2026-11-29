@@ -74,11 +74,19 @@ export default function CalendarView() {
           </details>
           {boss && s.cloudReady && <details className="settings-option">
             <summary className="settings-row">
+              <span className="settings-row-icon" aria-hidden="true">↗</span>
+              <span className="settings-row-copy"><strong>Compartir acceso a mi vecindad</strong><small>Copia o envía el enlace de invitación</small></span>
+              <span className="settings-chevron" aria-hidden="true">›</span>
+            </summary>
+            <div className="settings-row-content"><RoomSettings mode="share" /></div>
+          </details>}
+          {boss && s.cloudReady && <details className="settings-option">
+            <summary className="settings-row">
               <span className="settings-row-icon" aria-hidden="true">♧</span>
               <span className="settings-row-copy"><strong>Administrar mi vecindad</strong><small>Configura la sala y sus integrantes</small></span>
               <span className="settings-chevron" aria-hidden="true">›</span>
             </summary>
-            <div className="settings-row-content"><RoomSettings /></div>
+            <div className="settings-row-content"><RoomSettings mode="manage" /></div>
           </details>}
         </section>
       </div>}

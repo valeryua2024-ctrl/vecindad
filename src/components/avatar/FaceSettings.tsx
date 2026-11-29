@@ -21,12 +21,11 @@ export default function FaceSettings() {
     if (!face) return toast("Suba una foto de su cara para el video");
     setSaving(true);
     try {
-      if (cloudConfigured && (!s.cloudReady || !s.cloudRoomId)) {
-        throw new Error("La sala todavía no se conectó. Recargue la página y vuelva a guardar la foto.");
-      }
-      if (cloudConfigured && s.cloudRoomId) await saveCloudFace(s.cloudRoomId, face);
+      if (!cloudConfigured) throw new Error("La base de datos de la vecindad no está configurada; no guardé la foto en el navegador.");
+      if (!s.cloudReady || !s.cloudRoomId) throw new Error("La sala todavía no se conectó. Recargue la página y vuelva a guardar la foto.");
+      await saveCloudFace(s.cloudRoomId, face);
       update((x) => { x.face = face; x.setupStep = null; });
-      toast(cloudConfigured ? "Su personaje quedó guardado en la vecindad" : "Foto guardada en este dispositivo");
+      toast("Su personaje quedó guardado en la base de datos de la vecindad");
     } catch (error) {
       toast(`No se pudo guardar la foto: ${cloudErrorMessage(error, "inténtelo de nuevo")}`);
     } finally { setSaving(false); }

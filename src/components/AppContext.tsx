@@ -256,7 +256,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  const view: View = hashView === "recuerdo" && (videoLocked(s) || s.role === "amiga") ? "calendario" : hashView;
+  const view: View = hashView === "recuerdo" && (videoLocked(s) || (s.role === "amiga" && s.cloudRole !== "owner")) ? "calendario" : hashView;
   const go = useCallback((v: View) => { window.location.hash = v; }, []);
 
   /* calendario: la caja (home) o una ventanita abierta (day) */

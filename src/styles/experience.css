@@ -741,6 +741,11 @@ body { background-image: none; color: var(--ink); }
   width: min(100%, 620px);
   margin-inline: auto;
 }
+.wrap.with-guide-background .encounter-page {
+  width: min(100%, 700px);
+  margin-inline: auto;
+}
+.enc-label, .enc-value { word-break: normal; overflow-wrap: break-word; }
 .calendar-day-content { width: 100%; }
 .day-panel-card {
   width: 100%;
@@ -975,6 +980,11 @@ body { background-image: none; color: var(--ink); }
     width: calc(100% + 24px);
     margin-inline: -12px;
   }
+  .wrap.with-guide-background .encounter-page {
+    width: calc(100% + 24px);
+    margin-inline: -12px;
+  }
+  .enc-disclosure summary { grid-template-columns: minmax(92px, 30%) minmax(0, 1fr) 24px; gap: 6px 10px; }
   .day-panel-card { gap: 16px; padding: 18px; border-radius: 18px; }
   .day-panel-avatar { width: 104px; height: 104px; }
   .day-panel-avatar canvas { height: 90px; }

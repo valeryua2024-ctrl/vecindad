@@ -8,7 +8,7 @@ import type { AppState } from "./state";
    Son funciones puras: reciben el estado y devuelven un resultado, así se pueden probar y reutilizar. */
 
 export const meName = (s: AppState) => s.name || "Juli";
-export const isBoss = (s: AppState) => s.role === "creadora";
+export const isBoss = (s: AppState) => s.role === "creadora" || s.cloudRole === "owner";
 
 /** Contexto para las preguntas que dependen del estado (la fecha ganadora se calcula solo si se pide) */
 export const dayCtx = (s: AppState): DayCtx => ({ s, get winner() { return winner(s); } });
@@ -174,7 +174,7 @@ export function untilMidnight() {
 export const normWord = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
 /** Las vecinas solo ven el videíto desde el 24 */
-export const videoLocked = (s: AppState) => s.role === "amiga" && s.sim < 24;
+export const videoLocked = (s: AppState) => !isBoss(s) && s.role === "amiga" && s.sim < 24;
 
 export { realOf };
 

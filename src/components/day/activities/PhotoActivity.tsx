@@ -23,15 +23,16 @@ export default function PhotoActivity({ d }: { d: Day }) {
         ref={ref} type="file" accept="image/*" hidden
         onChange={(e) => {
           const f = e.target.files?.[0];
-          if (f) shrinkPhoto(f).then((url) => answer(d, url), () => toast("No se pudo leer esa foto, intente con otra"));
+          if (f && !s.cloudReady) toast("Entre a una vecindad para guardar la foto en la base de datos del grupo.");
+          else if (f) shrinkPhoto(f).then((url) => answer(d, url), () => toast("No se pudo leer esa foto, intente con otra"));
           e.target.value = "";
         }}
       />
       <div className="row">
-        <button className="btn" type="button" onClick={() => ref.current?.click()}>{photo ? "Cambiar mi foto" : "Subir mi foto"}</button>
+        <button className="btn" type="button" onClick={() => s.cloudReady ? ref.current?.click() : toast("Entre a una vecindad para guardar la foto en la base de datos del grupo.")}>{photo ? "Cambiar mi foto" : "Subir mi foto"}</button>
         {photo && <button className="btn alt" type="button" onClick={() => answer(d, undefined)}>Quitar</button>}
       </div>
-      <p className="note">En este prototipo su foto se guarda solo en este navegador.</p>
+      <p className="note">{s.cloudReady ? "La foto se guarda en la base de datos de esta vecindad." : "Para guardar y compartir una foto, entre a una vecindad."}</p>
     </>
   );
 }

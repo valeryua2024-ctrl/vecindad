@@ -1,9 +1,8 @@
 import { DEFAULT_LOOK, type AvatarLook } from "@/data/avatar-options";
 import { CHARACTER_TEMPLATES } from "@/data/character-templates";
 
-/* Todo lo que la app recuerda de la sala y de quien la está usando.
-   Hoy vive en el navegador (localStorage). Para tener salas reales compartidas,
-   basta con escribir otro RoomRepository (por ejemplo contra Supabase) con la misma forma. */
+/* Estado de la sala y de quien la está usando. Las respuestas y preferencias se conservan
+   en localStorage; los datos de imagen se mantienen en memoria y se guardan en la base de datos. */
 
 export type Role = "creadora" | "amiga" | "invitada";
 export type Answer = string | string[] | number[] | boolean;
@@ -99,6 +98,16 @@ export interface RoomRepository {
 
 const STORAGE_KEY = "adviento-vecindad-v1";
 const localRandomCharacter = () => CHARACTER_TEMPLATES[5 + Math.floor(Math.random() * (CHARACTER_TEMPLATES.length - 5))].id;
+/** Never persist photo data in browser storage; the shared room database is the source of truth. */
+function withoutStoredPhotos(state: AppState): AppState {
+  const clean = structuredClone(state);
+  clean.face = null;
+  clean.faceSrc = null;
+  for (const [day, answer] of Object.entries(clean.r)) {
+    if (typeof answer === "string" && /^data:image\//i.test(answer)) delete clean.r[Number(day)];
+  }
+  return clean;
+}
 export const freshState = (): AppState => {
   const state = structuredClone(DEFAULT_STATE);
   const characterId = localRandomCharacter();
@@ -111,8 +120,12 @@ export const localRepository: RoomRepository = {
   load() {
     try {
       const raw = localStorage.getItem(STORAGE_KEY);
-      const s = raw ? (JSON.parse(raw) as AppState) : null;
-      if (s && s.r && s.role) {
+      const stored = raw ? (JSON.parse(raw) as AppState) : null;
+      if (stored && stored.r && stored.role) {
+        const s = withoutStoredPhotos(stored);
+        if (stored.face || stored.faceSrc || Object.values(stored.r).some((value) => typeof value === "string" && /^data:image\//i.test(value))) {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(s));
+        }
         const savedAvatarVersion = s.avatarVersion || 0;
         const av = { ...(s.av || DEFAULT_LOOK) };
         if (savedAvatarVersion < 2 && s.av) {
@@ -142,7 +155,7 @@ export const localRepository: RoomRepository = {
   },
   save(state) {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(withoutStoredPhotos(state)));
     } catch {
       /* navegador en modo privado o sin espacio: se sigue sin guardar */
     }

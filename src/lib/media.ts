@@ -53,7 +53,7 @@ export function iconImg(name: string, a: string, b: string, onLoad?: () => void)
   return im;
 }
 
-/** Reduce una foto para guardarla en el navegador */
+/** Reduce una foto antes de guardarla en la base de datos compartida */
 export function shrinkPhoto(file: File, max = 640): Promise<string> {
   return new Promise((resolve, reject) => {
     const fr = new FileReader();
