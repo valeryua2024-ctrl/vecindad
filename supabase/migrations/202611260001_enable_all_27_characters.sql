@@ -82,7 +82,9 @@ begin
   v_role:=case when v_room.owner_id=auth.uid() then 'owner' else 'member' end;
   select m.character_id into v_character_id from public.room_members m where m.room_id=v_room.id and m.user_id=auth.uid();
   if found then
-    update public.room_members set display_name=trim(p_display_name),face_data=p_face_data where room_id=v_room.id and user_id=auth.uid();
+    update public.room_members as member
+      set display_name=trim(p_display_name),face_data=p_face_data
+      where member.room_id=v_room.id and member.user_id=auth.uid();
   else
     select c.id into v_character_id from (values
       ('01-tree-ornaments'),('02-elf-red'),('03-santa-red'),('04-reindeer-brown'),('05-gingerbread'),('06-bear-brown'),('07-snowman-scarf'),('08-penguin-red-scarf'),('09-elf-skirt'),('10-polar-bear'),('11-penguin-knit'),('12-tree-lights'),('13-gingerbread-house'),('14-reindeer-cocoa'),('15-candy-cane'),('16-elf-green'),('17-drummer-elf'),('18-santa-mrs'),('19-penguin-frame'),('20-elf-antlers'),('21-santa-sleigh'),('22-gift-elf'),('23-snowman-top-hat'),('24-gingerbread-dress'),('25-tree-face'),('26-reindeer-frame'),('27-grinch')
