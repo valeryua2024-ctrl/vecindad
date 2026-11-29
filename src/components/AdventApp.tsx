@@ -27,8 +27,8 @@ function Screens() {
   return (
     <>
       {!cloudConfigured && <PrototypeBar />}
-      {needsEntry ? s.inviteCode ? <div className="wrap"><JoinView /></div> : <StartView /> : needsCharacter ? <CharacterSetupView /> : (
-        <div className={"wrap" + (framedSections ? " with-guide-background" : "")}>
+      {needsEntry ? s.inviteCode ? <div className="wrap with-guide-background"><JoinView /></div> : <StartView /> : needsCharacter ? <CharacterSetupView /> : (
+        <div className={"wrap" + (framedSections || guest ? " with-guide-background" : "")}>
           <Header />
           {!guest && <Nav />}
           {guest ? <JoinView /> : view === "encuentro" ? <EncounterView /> : view === "recuerdo" ? <VideoView /> : <CalendarView />}
