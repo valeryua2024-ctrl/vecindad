@@ -707,7 +707,14 @@ body { background-image: none; color: var(--ink); }
 
 /* Nuestro encuentro: resumen de acuerdos con la composición de la nueva guía. */
 .encounter-page { width: 100%; }
-.wrap:has(.encounter-page) { background-image: none; }
+.wrap:has(.calendar-page), .wrap:has(.encounter-page) {
+  background-color: var(--wall);
+  background-image: url('/images/fondo-vecindad.png');
+  background-position: center top;
+  background-repeat: no-repeat;
+  background-size: cover;
+  background-attachment: fixed;
+}
 .encounter-card { display: flex; flex-direction: column; gap: 14px; padding: 12px 0 24px; border: 0; background: transparent; box-shadow: none; }
 .encounter-title {
   align-self: center;

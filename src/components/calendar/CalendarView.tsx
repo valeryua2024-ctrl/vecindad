@@ -30,7 +30,7 @@ export default function CalendarView() {
   }, []);
 
   return (
-    <section>
+    <section className="calendar-page">
       <div hidden={calMode !== "home"} style={{ display: calMode === "home" ? "flex" : undefined, flexDirection: "column", gap: 20 }}>
         <AdventBox />
         <div className="cal-actions">
