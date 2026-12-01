@@ -1035,17 +1035,17 @@ body { background-image: none; color: var(--ink); }
 .encounter-character {
   position: relative;
   display: grid;
-  flex: 0 0 clamp(116px, 31vw, 190px);
+  flex: 0 0 clamp(140px, 38vw, 190px);
   place-items: end center;
-  width: clamp(116px, 31vw, 190px);
-  height: clamp(116px, 31vw, 190px);
+  width: clamp(140px, 38vw, 190px);
+  height: clamp(210px, 58vw, 280px);
   overflow: hidden;
   border: 8px solid var(--cream);
-  border-radius: 50%;
+  border-radius: 48% / 42%;
   background: #78c9dc;
   box-shadow: 0 0 0 2px rgba(23,69,142,.12);
 }
-.encounter-character canvas { display: block; width: auto; height: 88%; max-width: 88%; transform: none; }
+.encounter-character canvas { display: block; width: auto; height: 96%; max-width: 96%; transform: none; }
 .encounter-copy { min-width: 0; flex: 1; }
 .encounter-copy h2 { margin: 0 0 8px; color: var(--blue); font-size: clamp(1.15rem, 4.4vw, 1.75rem); line-height: 1.16; }
 .encounter-copy h2 { margin: 0; }
