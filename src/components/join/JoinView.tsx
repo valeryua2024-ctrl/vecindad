@@ -73,7 +73,7 @@ export default function JoinView() {
     toast(n + " entró a " + s.room);
     setTimeout(() => {
       const cur = get();
-      if (cur.unboxed && !isDone(cur, dayOf(cur.sim))) openDay(cur.sim);
+      if (cur.sim > 0 && cur.unboxed && !isDone(cur, dayOf(cur.sim))) openDay(cur.sim);
     }, 900);
   };
 

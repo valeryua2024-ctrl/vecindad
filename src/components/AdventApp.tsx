@@ -26,7 +26,7 @@ function Screens() {
   const framedSections = view === "calendario" || view === "encuentro";
   return (
     <>
-      {!cloudConfigured && <PrototypeBar />}
+      {!cloudConfigured && process.env.NODE_ENV !== "production" && <PrototypeBar />}
       {needsEntry ? s.inviteCode ? <div className="wrap with-guide-background"><JoinView /></div> : <StartView /> : needsCharacter ? <CharacterSetupView /> : (
         <div className={"wrap" + (framedSections || guest ? " with-guide-background" : "")}>
           <Header />

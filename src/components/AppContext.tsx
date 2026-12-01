@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Day } from "@/data/days";
 import { dayOf } from "@/data/days";
 import { boom as fireConfetti } from "@/canvas/confetti";
-import { isDone, videoLocked } from "@/lib/rules";
+import { adventDayToday, isDone, videoLocked } from "@/lib/rules";
 import { SFX, setSoundEnabled } from "@/lib/sound";
 import { freshState, localRepository, type Answer, type AppState, type RoomRepository } from "@/lib/state";
 import { cloudConfigured, createCloudRoom, ensureAnonymousUser, getCloudMembership, joinCloudRoom, loadCloudRoom, removeCloudChannel, renameCloudRoom, saveCloudAnswer, watchCloudAnswers } from "@/lib/cloud";
@@ -62,11 +62,36 @@ const readHash = (): View => {
 };
 
 export function AppProvider({ children, repo = localRepository }: { children: ReactNode; repo?: RoomRepository }) {
-  const [s, setS] = useState<AppState>(() => repo.load());
+  const [s, setS] = useState<AppState>(() => {
+    const initial = repo.load();
+    if (process.env.NODE_ENV === "production") {
+      initial.sim = adventDayToday();
+      initial.sel = Math.max(1, Math.min(initial.sel, initial.sim || 1));
+    }
+    return initial;
+  });
   const sRef = useRef(s);
   const commit = useCallback((next: AppState) => { sRef.current = next; setS(next); repo.save(next); }, [repo]);
   const get = useCallback(() => sRef.current, []);
   const update = useCallback((fn: (draft: AppState) => void) => { const next = structuredClone(sRef.current); fn(next); commit(next); }, [commit]);
+
+  /* En la versión publicada, las ventanas siguen el calendario de Bogotá y avanzan solas a medianoche. */
+  useEffect(() => {
+    if (process.env.NODE_ENV !== "production") return;
+    const syncAdventDay = () => {
+      const today = adventDayToday();
+      if (sRef.current.sim === today) return;
+      update((x) => {
+        x.sim = today;
+        if (today > 0 && x.sel > today) x.sel = today;
+        if (today === 0) x.sel = 1;
+      });
+    };
+    syncAdventDay();
+    const timer = window.setInterval(syncAdventDay, 30_000);
+    window.addEventListener("focus", syncAdventDay);
+    return () => { window.clearInterval(timer); window.removeEventListener("focus", syncAdventDay); };
+  }, [update]);
 
   /* avisos */
   const [toastMsg, setToastMsg] = useState<{ msg: string; key: number } | null>(null);
@@ -90,7 +115,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
         const current = sRef.current;
         if (current.role === "invitada") return; // la vecina entra al enviar el código y su nombre
 
-        let member = current.cloudRoomId ? await getCloudMembership(current.cloudRoomId, userId) : null;
+        const member = current.cloudRoomId ? await getCloudMembership(current.cloudRoomId, userId) : null;
         if (cancelled) return;
         if (!member) {
           const latest = sRef.current;
@@ -256,11 +281,6 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     update((x) => { x.room = normalized; });
   }, [update]);
 
-  const startAnotherRoom = useCallback(() => {
-    commit(freshState());
-    setCalMode("home");
-  }, [commit]);
-
   /* navegación por secciones (#calendario, #encuentro, #recuerdo) */
   const [hashView, setHashView] = useState<View>(readHash);
   useEffect(() => {
@@ -273,6 +293,12 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
 
   /* calendario: la caja (home) o una ventanita abierta (day) */
   const [calMode, setCalMode] = useState<CalMode>("home");
+  const startAnotherRoom = useCallback(() => {
+    const next = freshState();
+    if (process.env.NODE_ENV === "production") next.sim = adventDayToday();
+    commit(next);
+    setCalMode("home");
+  }, [commit, setCalMode]);
   const opener = useRef<((n: number) => void) | null>(null);
   const registerOpener = useCallback((fn: ((n: number) => void) | null) => { opener.current = fn; }, []);
   const showDay = useCallback((n: number) => {
@@ -285,10 +311,16 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     if (opener.current) opener.current(n);
     else showDay(n);
   }, [go, showDay]);
-  const goHome = useCallback(() => setCalMode("home"), []);
-  const closeJoke = useCallback((home: boolean) => { setJokeDay(null); if (home) setCalMode("home"); }, []);
+  const goHome = useCallback(() => setCalMode("home"), [setCalMode]);
+  const closeJoke = useCallback((home: boolean) => { setJokeDay(null); if (home) setCalMode("home"); }, [setCalMode]);
 
-  const reset = useCallback(() => { commit(freshState()); setCalMode("home"); toast("Prototipo reiniciado"); }, [commit, toast]);
+  const reset = useCallback(() => {
+    const next = freshState();
+    if (process.env.NODE_ENV === "production") next.sim = adventDayToday();
+    commit(next);
+    setCalMode("home");
+    toast("Prototipo reiniciado");
+  }, [commit, setCalMode, toast]);
 
   useEffect(() => { setSoundEnabled(s.sound !== false); }, [s.sound]);
 

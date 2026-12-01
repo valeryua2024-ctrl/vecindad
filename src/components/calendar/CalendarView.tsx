@@ -16,13 +16,13 @@ export default function CalendarView() {
   const { s, get, calMode, openDay, goHome, update } = useApp();
   const [showSettings, setShowSettings] = useState(false);
   const soundOn = s.sound !== false;
-  const boss = isBoss(s), today = dayOf(s.sim);
+  const boss = isBoss(s), today = s.sim > 0 ? dayOf(s.sim) : null;
 
   // Al entrar, si la caja ya está abierta y la ventanita de hoy no se ha respondido, se abre sola
   useEffect(() => {
     const t = setTimeout(() => {
       const cur = get();
-      if (cur.role !== "invitada" && cur.unboxed && !isDone(cur, dayOf(cur.sim))) openDay(cur.sim);
+      if (cur.role !== "invitada" && cur.sim > 0 && cur.unboxed && !isDone(cur, dayOf(cur.sim))) openDay(cur.sim);
     }, 1300);
     return () => clearTimeout(t);
     // solo al montar la vista
@@ -34,9 +34,11 @@ export default function CalendarView() {
       <div hidden={calMode !== "home"} style={{ display: calMode === "home" ? "flex" : undefined, flexDirection: "column", gap: 20 }}>
         <AdventBox />
         <div className="cal-actions">
-          <button className="btn" type="button" onClick={() => openDay(s.sim)}>
-            {!s.unboxed ? "Soltar el lazo" : isDone(s, today) ? "Ver la ventanita de hoy" : "Abrir la ventanita de hoy"}
-          </button>
+          {s.sim === 0 ? <p className="note">La primera ventanita se abre mañana, 1 de diciembre.</p> : (
+            <button className="btn" type="button" onClick={() => openDay(s.sim)}>
+              {!s.unboxed ? "Soltar el lazo" : isDone(s, today!) ? "Ver la ventanita de hoy" : "Abrir la ventanita de hoy"}
+            </button>
+          )}
         </div>
         <button className="settings-open" type="button" onClick={() => setShowSettings(true)}>
           <span>Configuración</span><span className="settings-gear" aria-hidden="true">⚙</span>

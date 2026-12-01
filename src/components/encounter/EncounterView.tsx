@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useApp } from "../AppContext";
 import AvatarCanvas from "../ui/AvatarCanvas";
 import { dayOf } from "@/data/days";
-import { budgetMax, dateKnown, isBoss, money, myLook, responded, topOf, votes, weekday, winner } from "@/lib/rules";
+import { budgetMax, dateKnown, money, myLook, responded, topOf, votes, weekday, winner } from "@/lib/rules";
 
 /* Nuestro encuentro: lo que ya acordamos y lo que aún estamos cuadrando. */
 export default function EncounterView() {
@@ -12,7 +12,7 @@ export default function EncounterView() {
   const w = winner(s), known = dateKnown(s), budget = budgetMax(s);
 
   const rowValue = (day: number, value: ReactNode) =>
-    isBoss(s) || s.sim >= day ? value : <span className="enc-pending">Se define el {day} de diciembre</span>;
+    s.sim >= day ? value : <span className="enc-pending">Se define el {day} de diciembre</span>;
 
   const detailRow = (label: string, day: number, value: ReactNode, detail: ReactNode) => (
     <details className="enc-row enc-disclosure">
