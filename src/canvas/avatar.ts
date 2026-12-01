@@ -24,10 +24,10 @@ export function drawAvatar(
       x.drawImage(art, left, top, w, h);
       if (face?.complete && face.naturalWidth) {
         const f = template.face, faceCx = left + f.x * w, faceCy = top + f.y * h, fw = f.w * w, fh = f.h * h;
-        const faceX = faceCx - fw / 2, faceY = faceCy - fh / 2;
-        x.save(); x.beginPath(); x.ellipse(faceCx, faceCy, fw / 2, fh / 2, 0, 0, Math.PI * 2); x.clip();
+        x.save(); x.translate(faceCx, faceCy); x.rotate("rotation" in f ? f.rotation : 0);
+        x.beginPath(); x.ellipse(0, 0, fw / 2, fh / 2, 0, 0, Math.PI * 2); x.clip();
         const q = Math.max(fw / face.naturalWidth, fh / face.naturalHeight), sw = fw / q, sh = fh / q;
-        x.drawImage(face, (face.naturalWidth - sw) / 2, (face.naturalHeight - sh) / 2, sw, sh, faceX, faceY, fw, fh);
+        x.drawImage(face, (face.naturalWidth - sw) / 2, (face.naturalHeight - sh) / 2, sw, sh, -fw / 2, -fh / 2, fw, fh);
         x.restore();
       }
       return;
