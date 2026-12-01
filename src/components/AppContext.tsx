@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Day } from "@/data/days";
 import { dayOf } from "@/data/days";
 import { boom as fireConfetti } from "@/canvas/confetti";
-import { adventDayToday, isDone, videoLocked } from "@/lib/rules";
+import { adventDayToday, isBoss, isDone, videoLocked } from "@/lib/rules";
 import { SFX, setSoundEnabled } from "@/lib/sound";
 import { freshState, localRepository, type Answer, type AppState, type RoomRepository } from "@/lib/state";
 import { cloudConfigured, createCloudRoom, ensureAnonymousUser, getCloudMembership, joinCloudRoom, loadCloudRoom, removeCloudChannel, renameCloudRoom, saveCloudAnswer, watchCloudAnswers } from "@/lib/cloud";
@@ -288,7 +288,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  const view: View = hashView === "recuerdo" && (videoLocked(s) || (s.role === "amiga" && s.cloudRole !== "owner")) ? "calendario" : hashView;
+  const view: View = hashView === "recuerdo" && (videoLocked(s) || isBoss(s) || s.role === "amiga") ? "calendario" : hashView;
   const go = useCallback((v: View) => { window.location.hash = v; }, []);
 
   /* calendario: la caja (home) o una ventanita abierta (day) */

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useApp } from "../AppContext";
 import { HIGHLIGHT, HINTS, JOKE_COLORS, dayOf, realOf } from "@/data/days";
-import { nextInfo, normWord, planLine, untilMidnight, weekday, winner } from "@/lib/rules";
+import { isBoss, nextInfo, normWord, planLine, untilMidnight, weekday, winner } from "@/lib/rules";
 import { SFX, startMusic } from "@/lib/sound";
 
 /* Pantalla completa después de responder: la frase chistosa en grande y debajo
@@ -63,14 +63,18 @@ export default function JokeScreen() {
                     SFX.zas();
                     setFinalSlide((slide) => slide + 1);
                   } else {
-                    if (s.sound !== false) startMusic();
-                    sessionStorage.setItem("vecindad:autoplay-video", "1");
                     closeJoke(false);
-                    go("recuerdo");
+                    if (isBoss(s) || s.role === "amiga") {
+                      go("calendario");
+                    } else {
+                      if (s.sound !== false) startMusic();
+                      sessionStorage.setItem("vecindad:autoplay-video", "1");
+                      go("recuerdo");
+                    }
                   }
                 }}
               >
-                {finalSlide < 2 ? "Continuar →" : "Ver el video →"}
+                {finalSlide < 2 ? "Continuar →" : isBoss(s) || s.role === "amiga" ? "Volver al calendario →" : "Ver el video →"}
               </button>
             </>
           ) : next.kind === "end" ? (
