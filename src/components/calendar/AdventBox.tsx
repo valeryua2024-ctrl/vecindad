@@ -131,7 +131,7 @@ export default function AdventBox() {
                     {big === "tall" && art}
                     <b>{n}</b>
                     {big === "wide" && art}
-                    {d.enc && <Sticker name="star" a="#FFC918" b="#FFC918" className="enc" />}
+                    {d.enc && ![3, 9, 10, 12, 15, 18].includes(n) && <Sticker name="star" a="#FFC918" b="#FFC918" className="enc" />}
                     {st === "today" && <span className="tag">hoy</span>}
                     {st === "done" && <span className="ok">✓</span>}
                   </span>
@@ -151,3 +151,4 @@ export default function AdventBox() {
     </div>
   );
 }
+

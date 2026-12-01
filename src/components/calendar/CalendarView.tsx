@@ -8,7 +8,7 @@ import RoomSettings from "./RoomSettings";
 import FaceSettings from "../avatar/FaceSettings";
 import DayPanel from "../day/DayPanel";
 import { dayOf } from "@/data/days";
-import { currentSim, isBoss, isDone } from "@/lib/rules";
+import { isBoss, isDone } from "@/lib/rules";
 import { SFX, stopMusic } from "@/lib/sound";
 
 /* Calendario: la caja con las cajitas (home) o la ventanita abierta (day). */
@@ -16,14 +16,13 @@ export default function CalendarView() {
   const { s, get, calMode, openDay, goHome, update } = useApp();
   const [showSettings, setShowSettings] = useState(false);
   const soundOn = s.sound !== false;
-  const boss = isBoss(s), currentDay = currentSim(s), today = dayOf(currentDay);
+  const boss = isBoss(s), today = dayOf(s.sim);
 
   // Al entrar, si la caja ya está abierta y la ventanita de hoy no se ha respondido, se abre sola
   useEffect(() => {
     const t = setTimeout(() => {
       const cur = get();
-      const day = currentSim(cur);
-      if (cur.role !== "invitada" && cur.unboxed && !isDone(cur, dayOf(day))) openDay(day);
+      if (cur.role !== "invitada" && cur.unboxed && !isDone(cur, dayOf(cur.sim))) openDay(cur.sim);
     }, 1300);
     return () => clearTimeout(t);
     // solo al montar la vista
@@ -35,7 +34,7 @@ export default function CalendarView() {
       <div hidden={calMode !== "home"} style={{ display: calMode === "home" ? "flex" : undefined, flexDirection: "column", gap: 20 }}>
         <AdventBox />
         <div className="cal-actions">
-          <button className="btn" type="button" onClick={() => openDay(currentDay)}>
+          <button className="btn" type="button" onClick={() => openDay(s.sim)}>
             {!s.unboxed ? "Soltar el lazo" : isDone(s, today) ? "Ver la ventanita de hoy" : "Abrir la ventanita de hoy"}
           </button>
         </div>

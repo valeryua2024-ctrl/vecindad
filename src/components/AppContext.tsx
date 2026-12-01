@@ -4,7 +4,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { Day } from "@/data/days";
 import { dayOf } from "@/data/days";
 import { boom as fireConfetti } from "@/canvas/confetti";
-import { currentSim, isDone, videoLocked } from "@/lib/rules";
+import { isDone, videoLocked } from "@/lib/rules";
 import { SFX, setSoundEnabled } from "@/lib/sound";
 import { freshState, localRepository, type Answer, type AppState, type RoomRepository } from "@/lib/state";
 import { cloudConfigured, createCloudRoom, ensureAnonymousUser, getCloudMembership, joinCloudRoom, loadCloudRoom, removeCloudChannel, renameCloudRoom, saveCloudAnswer, watchCloudAnswers } from "@/lib/cloud";
@@ -115,7 +115,6 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
           next.av.templateId = member.character_id;
         next.cloudRole = member.role;
         next.cloudReady = true;
-        next.joinedAt = member.joined_at || next.joinedAt || null;
         next.cloudAnswers = [];
         next.cloudMembers = [];
         commit(next);
@@ -146,17 +145,6 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     const channel = watchCloudAnswers(s.cloudRoomId, () => { void refresh(); });
     return () => { cancelled = true; void removeCloudChannel(channel); };
   }, [s.cloudReady, s.cloudRoomId, update, toast]);
-
-  useEffect(() => {
-    if (!s.cloudReady || s.role !== "amiga" || !s.joinedAt) return;
-    const syncProgress = () => {
-      const target = currentSim(sRef.current);
-      if (target !== sRef.current.sim) update((x) => { x.sim = target; if (x.sel > target) x.sel = target; });
-    };
-    syncProgress();
-    const timer = window.setInterval(syncProgress, 60_000);
-    return () => window.clearInterval(timer);
-  }, [s.cloudReady, s.role, s.joinedAt, update]);
 
   /* confeti y frase chistosa */
   const fxRef = useRef<HTMLCanvasElement | null>(null);
@@ -210,8 +198,6 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
       x.av.templateId = room.character_id;
       x.cloudRole = room.role;
       x.cloudReady = false;
-      x.sim = 1;
-      x.sel = 1;
     });
   }, [update]);
 
@@ -230,10 +216,6 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
       x.av.templateId = room.character_id;
       x.cloudRole = room.role;
       x.cloudReady = true;
-      x.joinedAt = new Date().toISOString();
-      x.sim = 1;
-      x.sel = 1;
-      x.unboxed = true;
       x.cloudAnswers = [];
       x.cloudMembers = [];
       x.inviteCode = null;
@@ -259,7 +241,6 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
       x.av.templateId = room.character_id;
       x.cloudRole = "owner";
       x.cloudReady = true;
-      x.joinedAt = new Date().toISOString();
       x.cloudAnswers = [];
       x.cloudMembers = [];
       x.inviteCode = null;

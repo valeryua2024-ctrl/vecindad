@@ -1,14 +1,14 @@
 "use client";
 
-import { useEffect, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import { useApp } from "../../AppContext";
 import type { Day } from "@/data/days";
 import { PMAX, PMIN, PRESETS, budgetMax, isDone, money, thousands } from "@/lib/rules";
 
+/** Presupuesto con rango de precios, como el filtro de una tienda en línea (anónimo) */
 export default function PriceActivity({ d }: { d: Day }) {
   const { s, get, answer, toast } = useApp();
   const saved = Array.isArray(s.r[d.n]) ? (s.r[d.n] as unknown as [number, number]) : null;
-  const savedKey = saved ? `${saved[0]}:${saved[1]}` : "";
   const [lo, setLo] = useState(saved ? saved[0] : 10000);
   const [hi, setHi] = useState(saved ? saved[1] : 40000);
   const [loTxt, setLoTxt] = useState(thousands(lo));
@@ -16,43 +16,21 @@ export default function PriceActivity({ d }: { d: Day }) {
   const pct = (v: number) => ((v - PMIN) / (PMAX - PMIN)) * 100;
   const num = (v: string) => parseInt(v.replace(/\D/g, ""), 10) || 0;
 
-  useEffect(() => {
-    if (!saved) return;
-    setLo(saved[0]); setHi(saved[1]); setLoTxt(thousands(saved[0])); setHiTxt(thousands(saved[1]));
-  }, [d.n, savedKey]);
-
-  const setDraftRange = (lower: number, upper: number) => {
-    lower = Math.max(PMIN, Math.min(PMAX, lower));
-    upper = Math.max(PMIN, Math.min(PMAX, upper));
-    if (lower > upper) [lower, upper] = [upper, lower];
-    setLo(lower); setHi(upper); setLoTxt(thousands(lower)); setHiTxt(thousands(upper));
-  };
-
-  const commit = () => {
-    const lower = Math.max(PMIN, Math.min(PMAX, num(loTxt) || PMIN));
-    const upper = Math.max(PMIN, Math.min(PMAX, num(hiTxt) || PMAX));
-    const [finalLo, finalHi] = lower <= upper ? [lower, upper] : [upper, lower];
-    setDraftRange(finalLo, finalHi);
+  const commit = (l: number, m: number) => {
+    l = Math.max(PMIN, Math.min(PMAX, l || PMIN));
+    m = Math.max(PMIN, Math.min(PMAX, m || PMAX));
+    if (l > m) [l, m] = [m, l];
+    setLo(l); setHi(m); setLoTxt(thousands(l)); setHiTxt(thousands(m));
     const was = isDone(get(), d);
-    answer(d, [finalLo, finalHi]);
-    if (was) toast(`Rango enviado: ${money(finalLo)} a ${money(finalHi)}`);
+    answer(d, [l, m]);
+    if (was) toast(`Quedó entre ${money(l)} y ${money(m)}`);
   };
-
-  const moveLo = (value: number) => {
-    if (value > hi) setDraftRange(hi, value);
-    else setDraftRange(value, hi);
-  };
-  const moveHi = (value: number) => {
-    if (value < lo) setDraftRange(value, lo);
-    else setDraftRange(lo, value);
-  };
-  const groupBudget = budgetMax(s);
 
   return (
     <>
       <div className="chips">
         {PRESETS.map(([l, m, label]) => (
-          <button key={label} className="chip" type="button" aria-pressed={lo === l && hi === m} onClick={() => setDraftRange(l, m)}>{label}</button>
+          <button key={label} className="chip" type="button" aria-pressed={!!saved && lo === l && hi === m} onClick={() => commit(l, m)}>{label}</button>
         ))}
       </div>
       <div>
@@ -60,19 +38,21 @@ export default function PriceActivity({ d }: { d: Day }) {
           <i className="track" />
           <i className="fill" style={{ left: pct(lo) + "%", width: pct(hi) - pct(lo) + "%" } as CSSProperties} />
           <input type="range" min={PMIN} max={PMAX} step={1000} aria-label="Mínimo" value={lo}
-            onChange={(e) => moveLo(+e.target.value)} />
+            onChange={(e) => { const v = Math.min(+e.target.value, hi); setLo(v); setLoTxt(thousands(v)); }}
+            onPointerUp={() => commit(lo, hi)} onKeyUp={() => commit(lo, hi)} />
           <input type="range" min={PMIN} max={PMAX} step={1000} aria-label="Máximo" value={hi}
-            onChange={(e) => moveHi(+e.target.value)} />
+            onChange={(e) => { const v = Math.max(+e.target.value, lo); setHi(v); setHiTxt(thousands(v)); }}
+            onPointerUp={() => commit(lo, hi)} onKeyUp={() => commit(lo, hi)} />
         </div>
         <div className="ends"><span>{money(PMIN)}</span><span>{money(PMAX)}</span></div>
       </div>
       <div className="pr-in">
-        <label className="money"><span>$</span><input type="text" inputMode="numeric" id="pmin" aria-label="Mínimo en pesos" placeholder="Mínimo" value={loTxt} onChange={(e) => setLoTxt(e.target.value)} /></label>
+        <label className="money"><span>$</span><input type="text" inputMode="numeric" id="pmin" aria-label="Mínimo en pesos" placeholder="Mínimo" value={loTxt} onChange={(e) => setLoTxt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(num(loTxt), num(hiTxt)); }} /></label>
         <span className="muted">a</span>
-        <label className="money"><span>$</span><input type="text" inputMode="numeric" id="pmax" aria-label="Máximo en pesos" placeholder="Máximo" value={hiTxt} onChange={(e) => setHiTxt(e.target.value)} /></label>
-        <button className="btn" type="button" onClick={commit}>{saved ? "Enviar actualización" : "Enviar rango"}</button>
+        <label className="money"><span>$</span><input type="text" inputMode="numeric" id="pmax" aria-label="Máximo en pesos" placeholder="Máximo" value={hiTxt} onChange={(e) => setHiTxt(e.target.value)} onKeyDown={(e) => { if (e.key === "Enter") commit(num(loTxt), num(hiTxt)); }} /></label>
+        <button className="btn" type="button" onClick={() => commit(num(loTxt), num(hiTxt))}>{saved ? "Actualizar" : "Guardar"}</button>
       </div>
-      <p className="note">{saved ? groupBudget == null ? "Tu respuesta quedó guardada. Aún faltan respuestas para calcular el tope del grupo." : `Así va el grupo: hasta ${money(groupBudget)} por persona. Nadie ve cuánto marca cada una.` : "Ajusta el rango y toca «Enviar rango» para guardar tu respuesta."}</p>
+      <p className="note">{saved ? budgetMax(s) == null ? "Tu respuesta quedó guardada. Aún faltan respuestas para calcular el tope del grupo." : `Así va el grupo: hasta ${money(budgetMax(s)!)} por persona. Nadie ve cuánto marca cada una.` : "Nadie ve cuánto marca cada una."}</p>
     </>
   );
 }

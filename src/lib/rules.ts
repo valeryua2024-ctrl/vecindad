@@ -5,13 +5,6 @@ import type { AppState, Answer } from "./state";
 
 export const meName = (s: AppState) => s.name?.trim() || "Tú";
 export const isBoss = (s: AppState) => s.role === "creadora" || s.cloudRole === "owner";
-export function currentSim(s: AppState): number {
-  if (s.cloudReady && s.role === "amiga" && s.joinedAt) {
-    const joinedAt = Date.parse(s.joinedAt);
-    if (Number.isFinite(joinedAt)) return Math.max(1, Math.min(24, Math.floor((Date.now() - joinedAt) / 86_400_000) + 1));
-  }
-  return s.sim;
-}
 export const dayCtx = (s: AppState): DayCtx => ({ s, get winner() { return winner(s); } });
 export function resolve<T>(v: T | ((c: DayCtx) => T), s: AppState): T {
   return typeof v === "function" ? (v as (c: DayCtx) => T)(dayCtx(s)) : v;
@@ -46,8 +39,8 @@ export const winner = (s: AppState): number | null => {
   return Number.isFinite(value) ? value : null;
 };
 export const weekday = (n: number) => ["domingo", "lunes", "martes", "miércoles", "jueves", "viernes", "sábado"][new Date(2026, 11, n).getDay()];
-export const dateKnown = (s: AppState) => isBoss(s) || currentSim(s) >= 4;
-export const placeKnown = (s: AppState) => isBoss(s) || currentSim(s) >= 15;
+export const dateKnown = (s: AppState) => isBoss(s) || s.sim >= 4;
+export const placeKnown = (s: AppState) => isBoss(s) || s.sim >= 15;
 
 export const PMIN = 5000;
 export const PMAX = 100000;
@@ -72,11 +65,11 @@ export function isDone(s: AppState, d: Day): boolean {
   const value = local !== undefined ? local : s.cloudReady ? s.cloudAnswers.find((a) => a.day_n === d.n && a.member_id === s.cloudMemberId)?.value : undefined;
   return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "";
 }
-export const unlocked = (s: AppState, d: Day) => isBoss(s) || d.n <= currentSim(s);
+export const unlocked = (s: AppState, d: Day) => isBoss(s) || d.n <= s.sim;
 export type DayStatus = "locked" | "open" | "today" | "done";
 export function dayStatus(s: AppState, d: Day): DayStatus {
   if (!unlocked(s, d)) return "locked";
-  return isDone(s, d) ? "done" : d.n === currentSim(s) ? "today" : "open";
+  return isDone(s, d) ? "done" : d.n === s.sim ? "today" : "open";
 }
 export const STATUS_LABEL: Record<DayStatus, string> = { locked: "Cerrada", open: "Por responder", today: "La de hoy", done: "Respondida" };
 
@@ -85,10 +78,10 @@ export function responded(s: AppState, d: Day): string[] {
   if (s.cloudReady) return [...new Set(answerRows(s, d.n).map((a) => memberName(s, a.member_id)).filter((n): n is string => !!n))];
   return s.r[d.n] !== undefined ? [meName(s)] : [];
 }
-export const canEdit = (s: AppState, d: Day) => isBoss(s) || d.n === currentSim(s) || !isDone(s, d);
+export const canEdit = (s: AppState, d: Day) => isBoss(s) || d.n === s.sim || !isDone(s, d);
 export function editNote(s: AppState, d: Day) {
   if (!canEdit(s, d)) return "cerró a las 12 de la noche";
-  if (d.n === currentSim(s)) return "puede cambiarla hasta las 12 de la noche";
+  if (d.n === s.sim) return "puede cambiarla hasta las 12 de la noche";
   return isBoss(s) ? "cada ventanita se cambia hasta las 12 de la noche de su día" : "ya pasó, pero aún puede responder";
 }
 
@@ -132,7 +125,7 @@ export const allPhotos = (s: AppState, n: number): PhotoItem[] => {
 };
 export function retoPhotos(s: AppState): PhotoItem[] {
   const out: PhotoItem[] = [];
-  [2, 7, 19, 22].filter((n) => isBoss(s) || n <= currentSim(s)).forEach((n) => out.push(...allPhotos(s, n)));
+  [2, 7, 19, 22].filter((n) => isBoss(s) || n <= s.sim).forEach((n) => out.push(...allPhotos(s, n)));
   return out;
 }
 export { FEATURED };
@@ -165,8 +158,7 @@ export type NextInfo = { kind: "open"; d: Day } | { kind: "wait"; d: Day } | { k
 export function nextInfo(s: AppState, n: number): NextInfo {
   const open = DAYS.find((x) => x.n > n && unlocked(s, x) && !isDone(s, x));
   if (open) return { kind: "open", d: open };
-  const sim = currentSim(s);
-  if (sim < 24) return { kind: "wait", d: dayOf(sim + 1) };
+  if (s.sim < 24) return { kind: "wait", d: dayOf(s.sim + 1) };
   return { kind: "end" };
 }
 export function untilMidnight() {
@@ -176,5 +168,5 @@ export function untilMidnight() {
   return p(Math.floor(t / 3600)) + ":" + p(Math.floor((t % 3600) / 60)) + ":" + p(t % 60);
 }
 export const normWord = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
-export const videoLocked = (s: AppState) => !isBoss(s) && s.role === "amiga" && currentSim(s) < 24;
+export const videoLocked = (s: AppState) => !isBoss(s) && s.role === "amiga" && s.sim < 24;
 export { realOf };

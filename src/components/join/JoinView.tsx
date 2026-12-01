@@ -5,6 +5,8 @@ import { useApp } from "../AppContext";
 import FacePhotoPicker from "../avatar/FacePhotoPicker";
 import AvatarCanvas from "../ui/AvatarCanvas";
 import { CHARACTER_TEMPLATES } from "@/data/character-templates";
+import { dayOf } from "@/data/days";
+import { isDone } from "@/lib/rules";
 import { cloudErrorMessage } from "@/lib/cloud";
 import type { FaceCrop } from "@/lib/state";
 
@@ -65,12 +67,13 @@ export default function JoinView() {
         return;
       }
     } else {
-      update((x) => { x.name = n; x.role = "amiga"; x.sim = 1; x.sel = 1; x.unboxed = true; x.face = face; });
+      update((x) => { x.name = n; x.role = "amiga"; x.sel = x.sim; x.face = face; });
     }
     boom();
     toast(n + " entró a " + s.room);
     setTimeout(() => {
-      openDay(1);
+      const cur = get();
+      if (cur.unboxed && !isDone(cur, dayOf(cur.sim))) openDay(cur.sim);
     }, 900);
   };
 

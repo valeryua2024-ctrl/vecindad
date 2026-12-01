@@ -73,7 +73,7 @@ create policy "Members can see room membership" on public.room_members
 drop policy if exists "Members can read own answers and owners can read all" on public.answers;
 create policy "Members can read own answers and owners can read all" on public.answers
   for select to authenticated
-  using (public.is_room_member(room_id) and (member_id = (select auth.uid()) or public.is_room_owner(room_id)));
+  using (public.is_room_member(room_id) and (member_id = (select auth.uid()) or (public.is_room_owner(room_id) and day_n <> 11)));
 drop policy if exists "Members can add own answers" on public.answers;
 create policy "Members can add own answers" on public.answers
   for insert to authenticated
@@ -150,3 +150,4 @@ begin
     execute 'alter publication supabase_realtime add table public.answers';
   end if;
 end $$;
+

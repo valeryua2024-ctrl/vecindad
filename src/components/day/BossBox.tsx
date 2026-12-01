@@ -35,11 +35,10 @@ export default function BossBox({ d }: { d: Day }) {
 
       {s.cloudReady && s.cloudRole === "owner" && (
         <div className="note" style={{ marginTop: 10 }}>
-          <b>{d.n === 11 ? "Mensajes que escribió cada vecina" : "Respuestas de la sala"}</b>
-          {d.n === 11 && <p>Solo usted puede leerlos aquí; el mensaje seguirá anónimo para quien lo recibe.</p>}
-          {liveAnswers.length ? liveAnswers.map(({ name, value }) => (
+          <b>{d.n === 11 ? "Mensajes privados" : "Respuestas de la sala"}</b>
+          {d.n === 11 ? <p>Por privacidad, la dueña no puede ver lo que escribió cada vecina.</p> : liveAnswers.length ? liveAnswers.map(({ name, value }) => (
             <div key={name} className="row"><b>{name}:</b><span>{typeof value === "string" && /^data:image\//i.test(value) ? "Foto guardada" : Array.isArray(value) ? value.join(", ") : String(value)}</span></div>
-          )) : <p>{d.n === 11 ? "Aún nadie ha enviado su mensaje." : "Aún no han respondido este día."}</p>}
+          )) : <p>Aún no han respondido este día.</p>}
         </div>
       )}
 
@@ -84,3 +83,4 @@ export default function BossBox({ d }: { d: Day }) {
     </div>
   );
 }
+
