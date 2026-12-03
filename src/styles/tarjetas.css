@@ -42,4 +42,8 @@ label.note{display:block;margin-bottom:4px}
 .note{font-size:.875rem;color:var(--muted)}
 .boss{border-top:1.5px solid var(--line);padding-top:16px;display:flex;flex-direction:column;gap:12px}
 .boss h3{font-size:.875rem;color:var(--blue)}
+.boss-answers{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:10px}
+.boss-answer{min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--cream)}
+.boss-answer p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.boss-answer img{display:block;width:100%;max-height:320px;object-fit:contain;object-position:left center;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
 .paper{background:#fff;border:2px solid var(--ink);padding:16px 24px;text-align:center;font-family:var(--hand);font-size:1.75rem;line-height:1.2;transform:rotate(-2deg);box-shadow:var(--stuck)}

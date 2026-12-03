@@ -21,8 +21,8 @@ export default function BossBox({ d }: { d: Day }) {
   const closed = !!s.closed[d.n];
   const liveAnswers = s.cloudReady && s.cloudRole === "owner"
     ? liveAnswersForDay
-        .map((answer) => ({ name: s.cloudMembers.find((member) => member.user_id === answer.member_id)?.display_name, value: answer.value }))
-        .filter((answer): answer is { name: string; value: typeof answer.value } => !!answer.name)
+        .map((answer) => ({ memberId: answer.member_id, name: s.cloudMembers.find((member) => member.user_id === answer.member_id)?.display_name, value: answer.value }))
+        .filter((answer): answer is { memberId: string; name: string; value: typeof answer.value } => !!answer.name)
     : [];
 
   return (
@@ -36,9 +36,20 @@ export default function BossBox({ d }: { d: Day }) {
       {s.cloudReady && s.cloudRole === "owner" && (
         <div className="note" style={{ marginTop: 10 }}>
           <b>{d.n === 11 ? "Mensajes privados" : "Respuestas de la sala"}</b>
-          {d.n === 11 ? <p>Por privacidad, la dueña no puede ver lo que escribió cada vecina.</p> : liveAnswers.length ? liveAnswers.map(({ name, value }) => (
-            <div key={name} className="row"><b>{name}:</b><span>{typeof value === "string" && /^data:image\//i.test(value) ? "Foto guardada" : Array.isArray(value) ? value.join(", ") : String(value)}</span></div>
-          )) : <p>Aún no han respondido este día.</p>}
+          {d.n === 11 ? <p>Por privacidad, la dueña no puede ver lo que escribió cada vecina.</p> : liveAnswers.length ? (
+            <div className="boss-answers">
+              {liveAnswers.map(({ memberId, name, value }) => {
+                const image = typeof value === "string" && /^data:image\//i.test(value);
+                const content = image ? null : Array.isArray(value) ? value.join(", ") : typeof value === "boolean" ? (value ? "Sí" : "No") : String(value);
+                return (
+                  <article key={memberId} className="boss-answer">
+                    <b>{name}</b>
+                    {image ? <img src={value} alt={`Foto enviada por ${name}`} loading="lazy" /> : <p>{content}</p>}
+                  </article>
+                );
+              })}
+            </div>
+          ) : <p>Aún no han respondido este día.</p>}
         </div>
       )}
 
