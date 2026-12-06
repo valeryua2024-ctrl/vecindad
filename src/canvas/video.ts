@@ -3,10 +3,10 @@ import { who as colorFor } from "@/data/vecinas";
 import { FONT } from "@/lib/fonts";
 import { getImg, gozo, iconImg } from "@/lib/media";
 import {
-  allPhotos, dateKnown, everyone, featOf, featPhoto, featText, lookOf, meName, myLook, placeKnown, placeParts,
+  allPhotos, dateKnown, everyone, featOf, featText, lookOf, meName, myLook, personalYearAnswers, placeKnown, placeParts,
   retoPhotos, topOf, votes, weekday, winner, type PhotoItem,
 } from "@/lib/rules";
-import type { AppState } from "@/lib/state";
+import type { AppState, VideoDedication } from "@/lib/state";
 import { drawAvatar } from "./avatar";
 import { ease, rnd, starPath } from "./shapes";
 
@@ -25,19 +25,34 @@ export interface Slide {
   photo?: PhotoItem; photos?: PhotoItem[]; dur?: number;
 }
 
-export function buildSlides(s: AppState): Slide[] {
-  const me = meName(s), f1 = featText(s, 1), f5 = featText(s, 5), p2 = featPhoto(s, 2), p19 = featPhoto(s, 19);
+function addPhotoPages(slides: Slide[], day: number, title: string, photos: PhotoItem[]) {
+  const pageSize = 6, pages = Math.ceil(photos.length / pageSize);
+  for (let start = 0; start < photos.length; start += pageSize) {
+    const page = Math.floor(start / pageSize) + 1;
+    slides.push({ day, k: title, t: pages > 1 ? `Fotos de todas · ${page} de ${pages}` : "Fotos compartidas por las vecinas", photos: photos.slice(start, start + pageSize) });
+  }
+}
+
+export function buildSlides(s: AppState, dedications: VideoDedication[] = []): Slide[] {
+  const me = meName(s), f5 = featText(s, 5);
   const slides: Slide[] = [
     { hola: true },
     { crew: true, k: "Así llegamos a", t: s.room, sub: `24 ventanitas · ${everyone(s).length} vecinas · un encuentro` },
   ];
-  if (f1[1]) slides.push({ who: f1[0], day: 1, k: `${f1[0]} resumió su año`, t: "en tres emojis", big: f1[1] });
-  if (p2.src) slides.push({ who: p2.by, day: 2, k: `${p2.by} desempolvó`, t: "su foto de niña", photo: p2 });
+  const yearAnswers = personalYearAnswers(s);
+  const people = s.cloudReady ? s.cloudMembers : [{ user_id: s.cloudMemberId || "local", display_name: me }];
+  people.forEach((person) => {
+    const year = yearAnswers.find((answer) => answer.memberId === person.user_id);
+    if (year) slides.push({ who: person.display_name, day: 1, k: `${person.display_name} resumió su año`, t: "en tres emojis", big: year.value });
+    const dedication = dedications.find((item) => item.recipient_id === person.user_id);
+    if (dedication) slides.push({ who: person.display_name, day: 11, k: `Unas palabras para ${person.display_name}`, quote: dedication.message });
+  });
+  addPhotoPages(slides, 2, "Navidad de niña", allPhotos(s, 2));
   const late = topOf(s, 4);
   if (late) slides.push({ who: late, up: true, day: 4, k: 'La que llega tarde diciendo "ya voy llegando"', t: late, sub: `${votes(s, 4)} votos guardados` });
   if (f5[1]) slides.push({ who: f5[0], day: 5, k: `Lo mejor del año de ${f5[0]}`, quote: f5[1] });
   const candles = allPhotos(s, 7);
-  if (candles.length) slides.push({ day: 7, k: "Noche de velitas", t: "Fotos compartidas por las vecinas", photos: candles });
+  if (candles.length) addPhotoPages(slides, 7, "Noche de velitas", candles);
   const breakfast = topOf(s, 8);
   if (breakfast) slides.push({ who: me, up: true, day: 8, k: "Desayuno oficial del festivo", t: breakfast, sub: `${votes(s, 8)} votos guardados` });
   const singer = featOf(s, 16);
@@ -45,11 +60,11 @@ export function buildSlides(s: AppState): Slide[] {
     const gozoItem: PhotoItem = { vid: true, by: singer };
     slides.push({ who: singer, up: true, day: 16, k: `${singer} cantó su gozo`, t: "a todo pulmón", photo: gozoItem, dur: Math.min(Math.max(gozo.dur || 8, 3), 15) + 0.6 });
   }
-  if (p19.src) slides.push({ who: p19.by, day: 19, k: "La peor pinta fue la de", t: p19.by, photo: p19 });
+  addPhotoPages(slides, 19, "La peor pinta de los 90 y los 2000", allPhotos(s, 19));
   const prima = topOf(s, 20);
   if (prima) slides.push({ who: me, day: 20, k: "¿Y la prima?", t: prima });
   const brindis = allPhotos(s, 22);
-  if (brindis.length) slides.push({ day: 22, k: "Brindis a distancia", t: "Fotos compartidas por las vecinas", photos: brindis });
+  if (brindis.length) addPhotoPages(slides, 22, "Brindis a distancia", brindis);
   const agüero = topOf(s, 23);
   if (agüero) slides.push({ who: me, day: 23, k: "El agüero más popular del 31", t: agüero, sub: `${votes(s, 23)} votos guardados` });
   slides.push({ cartel: true });

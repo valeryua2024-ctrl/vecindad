@@ -5,7 +5,9 @@ import { useApp } from "../AppContext";
 import { buildSlides, drawFrame, slidePhotos, totalDur, H, W, type Slide } from "@/canvas/video";
 import { dayOf } from "@/data/days";
 import { gozo, getImg, iconImg } from "@/lib/media";
-import { retoPhotos, winner } from "@/lib/rules";
+import { isBoss, retoPhotos, winner } from "@/lib/rules";
+import { getCloudVideoDedications } from "@/lib/cloud";
+import type { VideoDedication } from "@/lib/state";
 import { SFX, setMusicLevel, startMusic, startRecordingAudio, stopMusic, stopRecordingAudio } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
 
@@ -19,6 +21,20 @@ export default function VideoView() {
   const [label, setLabel] = useState("Reproducir");
   const [still, setStill] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
+  const [dedications, setDedications] = useState<VideoDedication[]>([]);
+
+  useEffect(() => {
+    if (!s.cloudReady || !s.cloudRoomId || !isBoss(s)) { setDedications([]); return; }
+    let active = true;
+    const refreshDedications = () => {
+      void getCloudVideoDedications(s.cloudRoomId!).then((rows) => { if (active) setDedications(rows); }).catch((error: unknown) => {
+        if (active) toast(error instanceof Error ? `No se pudieron cargar las dedicatorias: ${error.message}` : "No se pudieron cargar las dedicatorias.");
+      });
+    };
+    refreshDedications();
+    const timer = window.setInterval(refreshDedications, 20_000);
+    return () => { active = false; window.clearInterval(timer); };
+  }, [s.cloudReady, s.cloudRoomId, s.cloudRole, s.cloudAnswers, toast]);
 
   const renderRef = useRef<() => void>(() => undefined);
   const redraw = useCallback(() => {
@@ -152,7 +168,7 @@ export default function VideoView() {
   useEffect(() => {
     const e = eng.current;
     if (e.playing) return;
-    e.slides = buildSlides(s);
+    e.slides = buildSlides(s, dedications);
     e.total = totalDur(e.slides);
     e.vt = 0;
     slidePhotos(s, e.slides).forEach((p) => getImg(p.src!, redraw));
@@ -164,7 +180,7 @@ export default function VideoView() {
     syncLabel();
     const fonts = document.fonts?.ready ?? Promise.resolve();
     fonts.then(() => { if (!eng.current.playing) render(); });
-  }, [s, render, redraw]);
+  }, [s, dedications, render, redraw]);
 
   useEffect(() => {
     if (sessionStorage.getItem("vecindad:autoplay-video") !== "1") return;

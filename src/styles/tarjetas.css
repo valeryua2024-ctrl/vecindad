@@ -46,4 +46,8 @@ label.note{display:block;margin-bottom:4px}
 .boss-answer{min-width:0;padding:12px;border:1px solid var(--line);border-radius:14px;background:var(--cream)}
 .boss-answer p{margin:6px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
 .boss-answer img{display:block;width:100%;max-height:320px;object-fit:contain;object-position:left center;margin-top:8px;border:1px solid var(--line);border-radius:10px;background:#fff}
+.room-members-manager{padding-top:14px;border-top:1px solid var(--line)}
+.room-members-manager h3{margin:0 0 10px;color:var(--blue);font-size:1rem}
+.room-members-manager ul{display:grid;gap:8px;margin:0;padding:0;list-style:none}
+.room-members-manager li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
 .paper{background:#fff;border:2px solid var(--ink);padding:16px 24px;text-align:center;font-family:var(--hand);font-size:1.75rem;line-height:1.2;transform:rotate(-2deg);box-shadow:var(--stuck)}

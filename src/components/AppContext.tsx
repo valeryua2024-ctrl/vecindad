@@ -7,7 +7,7 @@ import { boom as fireConfetti } from "@/canvas/confetti";
 import { adventDayToday, isBoss, isDone, videoLocked } from "@/lib/rules";
 import { SFX, setSoundEnabled } from "@/lib/sound";
 import { freshState, localRepository, type Answer, type AppState, type RoomRepository } from "@/lib/state";
-import { cloudConfigured, createCloudRoom, ensureAnonymousUser, getCloudMembership, joinCloudRoom, loadCloudRoom, removeCloudChannel, renameCloudRoom, saveCloudAnswer, watchCloudAnswers } from "@/lib/cloud";
+import { cloudConfigured, createCloudRoom, ensureAnonymousUser, getCloudMembership, getOrCreateCloudSecretDraw, joinCloudRoom, loadCloudRoom, removeCloudChannel, removeCloudMember, renameCloudRoom, saveCloudAnswer, watchCloudAnswers } from "@/lib/cloud";
 
 /* Estado compartido de toda la app: la sala, las respuestas, qué se ve en pantalla,
    los avisos (toasts), el confeti y la pantalla de la frase chistosa.
@@ -27,6 +27,8 @@ interface AppApi {
   joinSharedRoom: (code: string, name: string, faceData: string) => Promise<void>;
   createSharedRoom: (roomName: string, ownerName: string) => Promise<void>;
   renameSharedRoom: (roomName: string) => Promise<void>;
+  removeSharedMember: (memberId: string) => Promise<void>;
+  drawSecretFriend: () => Promise<void>;
   startAnotherRoom: () => void;
   /** Para cambios hechos a mano (como el papelito): revisa si el día quedó respondido por primera vez */
   afterAnswer: (d: Day, wasDone: boolean) => void;
@@ -157,11 +159,32 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
       try {
         const data = await loadCloudRoom(s.cloudRoomId!);
         if (cancelled) return;
+        let wasRemoved = false;
         update((x) => {
+          if (x.cloudRole !== "owner" && x.cloudMemberId && !data.members.some((member) => member.user_id === x.cloudMemberId)) {
+            wasRemoved = true;
+            x.role = "invitada";
+            x.cloudRoomId = null;
+            x.cloudRoomCode = null;
+            x.cloudMemberId = null;
+            x.cloudRole = null;
+            x.cloudReady = false;
+            x.cloudMembers = [];
+            x.cloudAnswers = [];
+            x.secretRecipientId = null;
+            x.draw = null;
+            x.drawP = null;
+            x.inviteCode = null;
+            return;
+          }
           x.cloudMembers = data.members;
           x.cloudAnswers = data.answers;
           x.r = Object.fromEntries(data.answers.filter((answer) => answer.member_id === x.cloudMemberId).map((answer) => [answer.day_n, answer.value]));
         });
+        if (wasRemoved) {
+          window.location.hash = "calendario";
+          toast("La dueña retiró su acceso a esta vecindad.");
+        }
       } catch (error) {
         if (!cancelled) toast(error instanceof Error ? `No se pudieron cargar las respuestas: ${error.message}` : "No se pudieron cargar las respuestas.");
       }
@@ -186,24 +209,27 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
   }, [celebrate]);
 
   const answer = useCallback((d: Day, value: Answer | undefined) => {
-    const was = isDone(sRef.current, d);
+    const current = sRef.current;
+    const was = isDone(current, d);
+    const submitted: Answer | undefined = d.n === 11 && typeof value === "string" && current.cloudReady && current.secretRecipientId
+      ? { recipient_id: current.secretRecipientId, message: value }
+      : value;
     update((x) => {
-      if (value === undefined) delete x.r[d.n]; else x.r[d.n] = value;
+      if (submitted === undefined) delete x.r[d.n]; else x.r[d.n] = submitted;
       if (x.cloudReady && x.cloudMemberId) {
         x.cloudAnswers = x.cloudAnswers.filter((item) => !(item.day_n === d.n && item.member_id === x.cloudMemberId));
-        if (value !== undefined) x.cloudAnswers.push({
+        if (submitted !== undefined) x.cloudAnswers.push({
           room_id: x.cloudRoomId || "",
           member_id: x.cloudMemberId,
           day_n: d.n,
-          value,
+          value: submitted,
           updated_at: new Date().toISOString(),
         });
       }
     });
     afterAnswer(d, was);
-    const current = sRef.current;
     if (cloudConfigured && current.cloudReady && current.cloudRoomId && current.cloudMemberId) {
-      void saveCloudAnswer(current.cloudRoomId, current.cloudMemberId, d.n, value)
+      void saveCloudAnswer(current.cloudRoomId, current.cloudMemberId, d.n, submitted)
         .catch((error: unknown) => toast(error instanceof Error ? `No se pudo guardar la respuesta: ${error.message}` : "No se pudo guardar la respuesta."));
     }
   }, [update, afterAnswer, toast]);
@@ -223,6 +249,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
       x.av.templateId = room.character_id;
       x.cloudRole = room.role;
       x.cloudReady = false;
+      x.secretRecipientId = null;
     });
   }, [update]);
 
@@ -241,6 +268,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
       x.av.templateId = room.character_id;
       x.cloudRole = room.role;
       x.cloudReady = true;
+      x.secretRecipientId = null;
       x.cloudAnswers = [];
       x.cloudMembers = [];
       x.inviteCode = null;
@@ -266,6 +294,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
       x.av.templateId = room.character_id;
       x.cloudRole = "owner";
       x.cloudReady = true;
+      x.secretRecipientId = null;
       x.cloudAnswers = [];
       x.cloudMembers = [];
       x.inviteCode = null;
@@ -281,6 +310,27 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     update((x) => { x.room = normalized; });
   }, [update]);
 
+  const removeSharedMember = useCallback(async (memberId: string) => {
+    const current = sRef.current;
+    if (!current.cloudReady || current.cloudRole !== "owner" || !current.cloudRoomId) throw new Error("Solo la dueña puede retirar integrantes de la vecindad.");
+    await removeCloudMember(current.cloudRoomId, memberId);
+    update((x) => {
+      x.cloudMembers = x.cloudMembers.filter((member) => member.user_id !== memberId);
+      x.cloudAnswers = x.cloudAnswers.filter((answer) => answer.member_id !== memberId && !(answer.day_n === 11 && typeof answer.value === "object" && !Array.isArray(answer.value) && answer.value.recipient_id === memberId));
+    });
+  }, [update]);
+
+  const drawSecretFriend = useCallback(async () => {
+    const current = sRef.current;
+    if (!current.cloudReady || !current.cloudRoomId) throw new Error("Entre a la vecindad antes de sacar el papelito.");
+    const assignment = await getOrCreateCloudSecretDraw(current.cloudRoomId);
+    update((x) => {
+      x.secretRecipientId = assignment.recipientId;
+      x.draw = assignment.recipientName;
+      x.drawP = null;
+    });
+  }, [update]);
+
   /* navegación por secciones (#calendario, #encuentro, #recuerdo) */
   const [hashView, setHashView] = useState<View>(readHash);
   useEffect(() => {
@@ -288,7 +338,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  const view: View = hashView === "recuerdo" && (videoLocked(s) || isBoss(s) || s.role === "amiga") ? "calendario" : hashView;
+  const view: View = hashView === "recuerdo" && !isBoss(s) && (videoLocked(s) || s.role === "amiga") ? "calendario" : hashView;
   const go = useCallback((v: View) => { window.location.hash = v; }, []);
 
   /* calendario: la caja (home) o una ventanita abierta (day) */
@@ -325,9 +375,9 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
   useEffect(() => { setSoundEnabled(s.sound !== false); }, [s.sound]);
 
   const api = useMemo<AppApi>(() => ({
-    s, get, update, answer, reserveSharedCharacter, joinSharedRoom, createSharedRoom, renameSharedRoom, startAnotherRoom, afterAnswer, reset, view, go, calMode, setCalMode, openDay, registerOpener, showDay, goHome,
+    s, get, update, answer, reserveSharedCharacter, joinSharedRoom, createSharedRoom, renameSharedRoom, removeSharedMember, drawSecretFriend, startAnotherRoom, afterAnswer, reset, view, go, calMode, setCalMode, openDay, registerOpener, showDay, goHome,
     toast, boom, celebrate, jokeDay, closeJoke, fxRef,
-  }), [s, get, update, answer, reserveSharedCharacter, joinSharedRoom, createSharedRoom, renameSharedRoom, startAnotherRoom, afterAnswer, reset, view, go, calMode, openDay, registerOpener, showDay, goHome, toast, boom, celebrate, jokeDay, closeJoke]);
+  }), [s, get, update, answer, reserveSharedCharacter, joinSharedRoom, createSharedRoom, renameSharedRoom, removeSharedMember, drawSecretFriend, startAnotherRoom, afterAnswer, reset, view, go, calMode, openDay, registerOpener, showDay, goHome, toast, boom, celebrate, jokeDay, closeJoke]);
 
   return (
     <Ctx.Provider value={api}>

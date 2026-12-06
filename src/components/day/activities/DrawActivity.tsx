@@ -9,24 +9,35 @@ import { prefersCalm } from "@/canvas/shapes";
 
 /** Papelito del amigo secreto: se revuelven los nombres y al final se revela quién le tocó */
 export default function DrawActivity({ d }: { d: Day }) {
-  const { s, update, afterAnswer } = useApp();
+  const { s, update, afterAnswer, drawSecretFriend, toast } = useApp();
   const [spinning, setSpinning] = useState(false);
   const [shown, setShown] = useState("¿Quién le tocó?");
   const names = everyone(s);
 
-  const finish = () => {
+  const finish = async () => {
+    if (s.cloudReady) {
+      try {
+        await drawSecretFriend();
+        afterAnswer(d, false);
+      } catch (error) {
+        toast(error instanceof Error ? error.message : "No se pudo sacar el papelito.");
+      } finally {
+        setSpinning(false);
+      }
+      return;
+    }
     update((x) => { x.drawP = x.drawP || derange(names); x.draw = x.drawP[x.name] || null; });
     afterAnswer(d, false);
   };
   const draw = () => {
     setSpinning(true);
-    if (prefersCalm()) return finish();
+    if (prefersCalm()) { void finish(); return; }
     let i = Math.floor(Math.random() * names.length), delay = 60;
     const spin = () => {
       setShown(names[i++ % names.length] + "…");
       delay *= 1.13;
       if (delay < 430) setTimeout(spin, delay);
-      else finish();
+      else void finish();
     };
     spin();
   };

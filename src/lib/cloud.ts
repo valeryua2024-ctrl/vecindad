@@ -1,5 +1,5 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
-import type { Answer, RoomAnswer, RoomMember } from "./state";
+import type { Answer, RoomAnswer, RoomMember, VideoDedication } from "./state";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -81,6 +81,31 @@ export async function joinCloudRoom(code: string, displayName: string, faceData:
 export async function saveCloudFace(roomId: string, faceData: string) {
   const { error } = await getClient().rpc("save_room_face", { p_room_id: roomId, p_face_data: faceData });
   if (error) throw error;
+}
+
+export async function removeCloudMember(roomId: string, memberId: string) {
+  const { error } = await getClient().rpc("remove_room_member", { p_room_id: roomId, p_member_id: memberId });
+  if (error) throw error;
+}
+
+export async function getOrCreateCloudSecretDraw(roomId: string): Promise<{ recipientId: string; recipientName: string }> {
+  const { data, error } = await getClient().rpc("get_or_create_secret_draw", { p_room_id: roomId });
+  if (error) throw error;
+  const row = (Array.isArray(data) ? data[0] : data) as { recipient_id?: string; recipient_name?: string } | null;
+  if (!row?.recipient_id || !row.recipient_name) throw new Error("No se pudo asignar su papelito. Pídale a la dueña que revise la sala.");
+  return { recipientId: row.recipient_id, recipientName: row.recipient_name };
+}
+
+export async function getCloudVideoDedications(roomId: string): Promise<VideoDedication[]> {
+  const { data, error } = await getClient().rpc("get_video_dedications", { p_room_id: roomId });
+  if (error) throw error;
+  return (data || []) as VideoDedication[];
+}
+
+export async function getMyCloudSecretDedication(roomId: string): Promise<string | null> {
+  const { data, error } = await getClient().rpc("get_my_secret_dedication", { p_room_id: roomId });
+  if (error) throw error;
+  return typeof data === "string" && data ? data : null;
 }
 
 export async function getCloudMembership(roomId: string, userId: string): Promise<RoomMember | null> {

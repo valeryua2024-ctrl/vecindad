@@ -5,7 +5,9 @@ import { CHARACTER_TEMPLATES } from "@/data/character-templates";
    en localStorage; los datos de imagen se mantienen en memoria y se guardan en la base de datos. */
 
 export type Role = "creadora" | "amiga" | "invitada";
-export type Answer = string | string[] | number[] | boolean;
+export interface SecretMessageAnswer { recipient_id: string; message: string }
+export interface VideoDedication { recipient_id: string; recipient_name: string; message: string }
+export type Answer = string | string[] | number[] | boolean | SecretMessageAnswer;
 export interface FaceCrop { cx: number; cy: number; w: number; rotation?: number }
 export interface RoomMember { room_id: string; user_id: string; display_name: string; role: "owner" | "member"; character_id: string; face_data: string | null }
 export interface RoomAnswer { room_id: string; member_id: string; day_n: number; value: Answer; updated_at: string }
@@ -50,6 +52,7 @@ export interface AppState {
   cloudReady?: boolean;
   cloudMembers: RoomMember[];
   cloudAnswers: RoomAnswer[];
+  secretRecipientId?: string | null;
   inviteCode?: string | null;
   /** Paso pendiente de configuración inicial para la dueña de una sala nueva. */
   setupStep?: "character" | null;

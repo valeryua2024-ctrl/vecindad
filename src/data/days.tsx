@@ -102,7 +102,7 @@ export const HINTS: Record<string, string> = {
 };
 
 /** Días en los que la dueña elige qué sale en el videíto */
-export const FEATURED: Record<number, string> = { 1: "el emoji", 2: "la foto", 5: "la respuesta", 16: "el video", 19: "la foto" };
+export const FEATURED: Record<number, string> = { 5: "la respuesta", 16: "el video" };
 
 /** Colores de los dibujitos y del fondo de la frase chistosa */
 export const PAL = ["#FFC918", "#D81E27", "#1747B5", "#17A35A", "#FF7A1A", "#EC3F8C"];

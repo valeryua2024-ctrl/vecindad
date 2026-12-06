@@ -11,7 +11,7 @@ export function resolve<T>(v: T | ((c: DayCtx) => T), s: AppState): T {
 }
 export const optionsOf = (s: AppState, d: Day): string[] => (d.options ? resolve(d.options, s) : []);
 
-const answerList = (value: Answer): string[] => Array.isArray(value) ? value.map(String) : [String(value)];
+const answerList = (value: Answer): string[] => Array.isArray(value) ? value.map(String) : [value !== null && typeof value === "object" ? value.message : String(value)];
 const memberName = (s: AppState, id: string) => s.cloudMembers.find((m) => m.user_id === id)?.display_name;
 const answerRows = (s: AppState, n: number) => s.cloudReady ? s.cloudAnswers.filter((a) => a.day_n === n) : [];
 
@@ -111,6 +111,22 @@ export const everyone = (s: AppState) => s.cloudReady
   : (s.name?.trim() ? [s.name.trim()] : []);
 
 export interface PhotoItem { src?: string; by: string; day?: number; vid?: boolean; play?: boolean }
+export function answerText(value: Answer): string {
+  if (typeof value === "string") return value;
+  if (typeof value === "boolean") return value ? "Sí" : "No";
+  if (Array.isArray(value)) return value.map(String).join(", ");
+  return value.message;
+}
+export function personalYearAnswers(s: AppState): { memberId: string; name: string; value: string }[] {
+  if (s.cloudReady) return s.cloudAnswers
+    .filter((answer) => answer.day_n === 1 && typeof answer.value === "string")
+    .flatMap((answer) => {
+      const member = s.cloudMembers.find((item) => item.user_id === answer.member_id);
+      return member ? [{ memberId: member.user_id, name: member.display_name, value: answer.value as string }] : [];
+    });
+  const value = s.r[1];
+  return typeof value === "string" ? [{ memberId: s.cloudMemberId || "local", name: meName(s), value }] : [];
+}
 export const featOptions = (s: AppState, n: number) => responded(s, dayOf(n));
 export function featOf(s: AppState, n: number) {
   const options = featOptions(s, n);

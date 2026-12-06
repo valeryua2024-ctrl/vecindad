@@ -3,10 +3,10 @@
 import { useApp, type View } from "../AppContext";
 import { isBoss, videoLocked } from "@/lib/rules";
 
-/* El videíto no está disponible para la dueña ni para las vecinas invitadas. */
+/* La dueña puede abrir el videíto en cualquier momento; las invitadas no tienen acceso. */
 export default function Nav() {
   const { s, view, toast } = useApp();
-  const locked = videoLocked(s);
+  const locked = !isBoss(s) && videoLocked(s);
   const link = (v: View, label: string) => (
     <a
       href={"#" + v}
@@ -24,7 +24,7 @@ export default function Nav() {
     <nav className="app-nav" data-role={s.role} aria-label="Secciones">
       {link("calendario", "Calendario")}
       {link("encuentro", "Nuestro encuentro")}
-      {!isBoss(s) && s.role !== "amiga" && link("recuerdo", locked ? "El videíto · se abre el 24" : "El videíto")}
+      {isBoss(s) && link("recuerdo", "El videíto")}
     </nav>
   );
 }
