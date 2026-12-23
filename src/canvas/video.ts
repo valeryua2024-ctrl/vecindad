@@ -3,8 +3,8 @@ import { who as colorFor } from "@/data/vecinas";
 import { FONT } from "@/lib/fonts";
 import { getImg, gozo, iconImg } from "@/lib/media";
 import {
-  allPhotos, dateKnown, everyone, featOf, featText, lookOf, meName, myLook, personalYearAnswers, placeKnown, placeParts,
-  retoPhotos, topOf, votes, weekday, winner, type PhotoItem,
+  allPhotos, dateKnown, everyone, featOf, lookOf, meName, myLook, personalYearAnswers, placeKnown, placeParts,
+  personalAnswer, retoPhotos, topOf, votes, weekday, winner, type PhotoItem,
 } from "@/lib/rules";
 import type { AppState, VideoDedication } from "@/lib/state";
 import { drawAvatar } from "./avatar";
@@ -23,6 +23,7 @@ export interface Slide {
   who?: string; up?: boolean; day?: number;
   k?: string; t?: string; sub?: string; big?: string; quote?: string;
   photo?: PhotoItem; photos?: PhotoItem[]; dur?: number;
+  yearGroup?: { name: string; value: string }[];
 }
 
 function addPhotoPages(slides: Slide[], day: number, title: string, photos: PhotoItem[]) {
@@ -34,23 +35,26 @@ function addPhotoPages(slides: Slide[], day: number, title: string, photos: Phot
 }
 
 export function buildSlides(s: AppState, dedications: VideoDedication[] = []): Slide[] {
-  const me = meName(s), f5 = featText(s, 5);
+  const me = meName(s);
   const slides: Slide[] = [
     { hola: true },
     { crew: true, k: "Así llegamos a", t: s.room, sub: `24 ventanitas · ${everyone(s).length} vecinas · un encuentro` },
   ];
-  const yearAnswers = personalYearAnswers(s);
-  const people = s.cloudReady ? s.cloudMembers : [{ user_id: s.cloudMemberId || "local", display_name: me }];
-  people.forEach((person) => {
-    const year = yearAnswers.find((answer) => answer.memberId === person.user_id);
-    if (year) slides.push({ who: person.display_name, day: 1, k: `${person.display_name} resumió su año`, t: "en tres emojis", big: year.value });
-    const dedication = dedications.find((item) => item.recipient_id === person.user_id);
-    if (dedication) slides.push({ who: person.display_name, day: 11, k: `Unas palabras para ${person.display_name}`, quote: dedication.message });
-  });
+  const ownerId = s.cloudMemberId || "local";
+  const ownerYear = personalAnswer(s, 1, ownerId);
+  if (ownerYear) slides.push({ who: me, day: 1, k: "No encontré palabras para resumir mi año", t: "así que aquí van mis tres emojis", big: ownerYear });
+  const yearGroup = personalYearAnswers(s)
+    .filter((answer) => answer.memberId !== ownerId)
+    .map(({ name, value }) => ({ name, value }));
+  if (yearGroup.length) slides.push({ k: "El año de todas, en tres emojis", t: "Así se vivió en La Vecindad", yearGroup });
+  dedications
+    .filter((item) => item.recipient_id === ownerId)
+    .forEach((dedication) => slides.push({ who: me, day: 11, k: "Palabras que sus amigas le dedicaron", quote: dedication.message }));
+  const ownerBest = personalAnswer(s, 5, ownerId);
+  if (ownerBest) slides.push({ who: me, day: 5, k: `Lo mejor del año de ${me}`, quote: ownerBest });
   addPhotoPages(slides, 2, "Navidad de niña", allPhotos(s, 2));
   const late = topOf(s, 4);
   if (late) slides.push({ who: late, up: true, day: 4, k: 'La que llega tarde diciendo "ya voy llegando"', t: late, sub: `${votes(s, 4)} votos guardados` });
-  if (f5[1]) slides.push({ who: f5[0], day: 5, k: `Lo mejor del año de ${f5[0]}`, quote: f5[1] });
   const candles = allPhotos(s, 7);
   if (candles.length) addPhotoPages(slides, 7, "Noche de velitas", candles);
   const breakfast = topOf(s, 8);
@@ -280,7 +284,30 @@ function drawSlide(x: CanvasRenderingContext2D, s: AppState, sl: Slide, i: numbe
     x.restore();
   }
   if (sl.photo) polaroid(x, sl.photo, W / 2 - 120, Math.max(y + 330, 1050), 600, 560, -0.05, c, redraw);
-  if (sl.crew) crew(x, s, lt, redraw);
+  if (sl.yearGroup) {
+    const cols = sl.yearGroup.length > 12 ? 3 : sl.yearGroup.length > 6 ? 2 : 1;
+    const rows = Math.ceil(sl.yearGroup.length / cols);
+    const gapX = 20, gapY = 18, cardW = Math.min(850 / cols, (W - 100 - gapX * (cols - 1)) / cols);
+    const cardH = Math.min(142, (1160 - gapY * (rows - 1)) / rows);
+    const top = 470;
+    sl.yearGroup.forEach((item, j) => {
+      const row = Math.floor(j / cols), col = j % cols, count = Math.min(cols, sl.yearGroup!.length - row * cols);
+      const x0 = W / 2 - (count * cardW + (count - 1) * gapX) / 2 + col * (cardW + gapX);
+      const y0 = top + row * (cardH + gapY), pop = ease((lt - 0.2 - j * 0.025) / 0.45);
+      x.save(); x.globalAlpha = pop;
+      x.fillStyle = INK; x.fillRect(x0 - cardW / 2 + 5, y0 + 5, cardW, cardH);
+      x.fillStyle = "#FFF6DC"; x.fillRect(x0 - cardW / 2, y0, cardW, cardH);
+      x.lineWidth = 4; x.strokeStyle = INK; x.strokeRect(x0 - cardW / 2, y0, cardW, cardH);
+      x.fillStyle = "#1747B5"; x.textAlign = "center";
+      const nameSize = fit(x, item.name, FONT.display, 30, cardW - 24);
+      x.font = `700 ${nameSize}px ${FONT.display}`; x.fillText(item.name, x0, y0 + Math.min(38, cardH * 0.31));
+      x.fillStyle = INK;
+      const valueSize = fit(x, item.value, FONT.body, Math.min(58, cardH * 0.48), cardW - 24);
+      x.font = `500 ${valueSize}px ${FONT.body}`; x.fillText(item.value, x0, y0 + cardH * 0.76);
+      x.restore();
+    });
+  }
+  else if (sl.crew) crew(x, s, lt, redraw);
   else if (sl.photos) photoGrid(x, sl.photos, y, lt, redraw);
   else {
     const solo = !(sl.photo || sl.quote || sl.big);

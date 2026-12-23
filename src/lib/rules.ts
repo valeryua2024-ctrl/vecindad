@@ -136,6 +136,14 @@ const answerFor = (s: AppState, n: number, name: string): Answer | undefined => 
   if (s.cloudReady) return answerRows(s, n).find((a) => memberName(s, a.member_id) === name)?.value;
   return name === meName(s) ? s.r[n] : undefined;
 };
+export function personalAnswer(s: AppState, n: number, memberId = s.cloudMemberId || "local"): string | undefined {
+  if (s.cloudReady) {
+    const value = answerRows(s, n).find((answer) => answer.member_id === memberId)?.value;
+    return typeof value === "string" ? value : undefined;
+  }
+  const value = s.r[n];
+  return typeof value === "string" ? value : undefined;
+}
 export function featText(s: AppState, n: number): [string, string] {
   const name = featOf(s, n), value = name ? answerFor(s, n, name) : undefined;
   return [name, value === undefined ? "" : answerList(value).join(", ")];
