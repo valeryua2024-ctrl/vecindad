@@ -27,7 +27,15 @@ export default function VideoView() {
     if (!s.cloudReady || !s.cloudRoomId || !isBoss(s)) { setDedications([]); return; }
     let active = true;
     const refreshDedications = () => {
-      void getCloudVideoDedications(s.cloudRoomId!).then((rows) => { if (active) setDedications(rows); }).catch((error: unknown) => {
+      void getCloudVideoDedications(s.cloudRoomId!).then((rows) => {
+        if (active) setDedications((current) => {
+          const same = current.length === rows.length && current.every((item, index) => {
+            const next = rows[index];
+            return item.recipient_id === next?.recipient_id && item.recipient_name === next?.recipient_name && item.message === next?.message;
+          });
+          return same ? current : rows;
+        });
+      }).catch((error: unknown) => {
         if (active) toast(error instanceof Error ? `No se pudieron cargar las dedicatorias: ${error.message}` : "No se pudieron cargar las dedicatorias.");
       });
     };
@@ -168,9 +176,10 @@ export default function VideoView() {
   useEffect(() => {
     const e = eng.current;
     if (e.playing) return;
+    const previousTime = e.vt;
     e.slides = buildSlides(s, dedications);
     e.total = totalDur(e.slides);
-    e.vt = 0;
+    e.vt = Math.min(previousTime, e.total);
     slidePhotos(s, e.slides).forEach((p) => getImg(p.src!, redraw));
     [...e.slides.flatMap((sl) => [sl.photo, ...(sl.photos || [])]), ...retoPhotos(s)].forEach((p) => {
       if (p && !p.src && p.day) iconImg(dayOf(p.day).ic, "#FFFDF6", "#FFC918", redraw);
@@ -209,7 +218,7 @@ export default function VideoView() {
 
       <div className="video-layout">
         <div className="video-main">
-          <div className="frame video-frame">
+          <div className={`frame video-frame${eng.current.playing ? " is-playing" : ""}`}>
             <canvas ref={canvasRef} width={W} height={H} role="img" aria-label="Video resumen de la sala" hidden={!!still} onClick={toggle} />
             {still && <img src={still} alt="Póster final del video de La Vecindad" />}
             <button className="video-play" type="button" aria-label={still ? "Reproducir video" : label} onClick={toggle} disabled={recording}>

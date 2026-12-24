@@ -3,7 +3,7 @@ import { who as colorFor } from "@/data/vecinas";
 import { FONT } from "@/lib/fonts";
 import { getImg, gozo, iconImg } from "@/lib/media";
 import {
-  allPhotos, dateKnown, everyone, featOf, lookOf, meName, myLook, personalYearAnswers, placeKnown, placeParts,
+  allPhotos, answerEntries, dateKnown, everyone, featOf, lookOf, meName, myLook, personalYearAnswers, placeKnown, placeParts,
   personalAnswer, retoPhotos, topOf, votes, weekday, winner, type PhotoItem,
 } from "@/lib/rules";
 import type { AppState, VideoDedication } from "@/lib/state";
@@ -24,6 +24,7 @@ export interface Slide {
   k?: string; t?: string; sub?: string; big?: string; quote?: string;
   photo?: PhotoItem; photos?: PhotoItem[]; dur?: number;
   yearGroup?: { name: string; value: string }[];
+  entries?: { name: string; value: string }[];
 }
 
 function addPhotoPages(slides: Slide[], day: number, title: string, photos: PhotoItem[]) {
@@ -31,6 +32,19 @@ function addPhotoPages(slides: Slide[], day: number, title: string, photos: Phot
   for (let start = 0; start < photos.length; start += pageSize) {
     const page = Math.floor(start / pageSize) + 1;
     slides.push({ day, k: title, t: pages > 1 ? `Fotos de todas · ${page} de ${pages}` : "Fotos compartidas por las vecinas", photos: photos.slice(start, start + pageSize) });
+  }
+}
+
+function addAnswerPages(slides: Slide[], day: number, title: string, entries: { name: string; value: string }[]) {
+  const pageSize = 3, pages = Math.ceil(entries.length / pageSize);
+  for (let start = 0; start < entries.length; start += pageSize) {
+    const page = Math.floor(start / pageSize) + 1;
+    slides.push({
+      day,
+      k: title,
+      t: pages > 1 ? `Respuestas de todas · ${page} de ${pages}` : "Lo que compartieron las vecinas",
+      entries: entries.slice(start, start + pageSize),
+    });
   }
 }
 
@@ -55,18 +69,29 @@ export function buildSlides(s: AppState, dedications: VideoDedication[] = []): S
   addPhotoPages(slides, 2, "Navidad de niña", allPhotos(s, 2));
   const late = topOf(s, 4);
   if (late) slides.push({ who: late, up: true, day: 4, k: 'La que llega tarde diciendo "ya voy llegando"', t: late, sub: `${votes(s, 4)} votos guardados` });
+  addAnswerPages(slides, 6, "El peor regalo de amigo secreto", answerEntries(s, 6));
   const candles = allPhotos(s, 7);
   if (candles.length) addPhotoPages(slides, 7, "Noche de velitas", candles);
   const breakfast = topOf(s, 8);
   if (breakfast) slides.push({ who: me, up: true, day: 8, k: "Desayuno oficial del festivo", t: breakfast, sub: `${votes(s, 8)} votos guardados` });
+  addAnswerPages(slides, 13, "La canción que nos representa en Navidad", answerEntries(s, 13));
   const singer = featOf(s, 16);
   if (singer && singer === me && gozo.el) {
     const gozoItem: PhotoItem = { vid: true, by: singer };
     slides.push({ who: singer, up: true, day: 16, k: `${singer} cantó su gozo`, t: "a todo pulmón", photo: gozoItem, dur: Math.min(Math.max(gozo.dur || 8, 3), 15) + 0.6 });
   }
+  const saidBy = topOf(s, 17);
+  if (saidBy) slides.push({
+    who: saidBy,
+    day: 17,
+    k: '“Yo solo voy un ratico…”',
+    t: saidBy,
+    sub: `Y se quedó cantando hasta las 4 de la mañana · ${votes(s, 17)} votos`,
+  });
   addPhotoPages(slides, 19, "La peor pinta de los 90 y los 2000", allPhotos(s, 19));
   const prima = topOf(s, 20);
   if (prima) slides.push({ who: me, day: 20, k: "¿Y la prima?", t: prima });
+  addAnswerPages(slides, 21, "La carta al Niño Dios", answerEntries(s, 21));
   const brindis = allPhotos(s, 22);
   if (brindis.length) addPhotoPages(slides, 22, "Brindis a distancia", brindis);
   const agüero = topOf(s, 23);
@@ -253,7 +278,7 @@ function drawSlide(x: CanvasRenderingContext2D, s: AppState, sl: Slide, i: numbe
   kf.lines.forEach((l, j) => painted(x, l, W / 2, 370 + j * kf.size * 1.1 - (1 - Math.min(1, a)) * 40, INK, "#fff", 3));
   x.globalAlpha = 1;
   let y = 370 + kf.lines.length * kf.size * 1.1 + 60;
-  if (sl.t && b && !sl.yearGroup) {
+  if (sl.t && b && !sl.yearGroup && !sl.entries) {
     const tf = fitLines(x, sl.t.toUpperCase(), FONT.display, 130, 960, 3);
     x.save(); x.translate(W / 2, y + tf.size * 0.5); x.rotate(-0.02); x.scale(b, b);
     tf.lines.forEach((l, j) => painted(x, l, 0, j * tf.size * 1.02, "#1747B5", "#fff", 6));
@@ -284,7 +309,25 @@ function drawSlide(x: CanvasRenderingContext2D, s: AppState, sl: Slide, i: numbe
     x.restore();
   }
   if (sl.photo) polaroid(x, sl.photo, W / 2 - 120, Math.max(y + 330, 1050), 600, 560, -0.05, c, redraw);
-  if (sl.yearGroup) {
+  if (sl.entries) {
+    const top = Math.max(520, y + 24), gap = 18, cardH = Math.min(350, (1690 - top - gap * (sl.entries.length - 1)) / sl.entries.length);
+    sl.entries.forEach((item, j) => {
+      const cy = top + j * (cardH + gap), pop = ease((lt - 0.2 - j * 0.12) / 0.45);
+      x.save(); x.globalAlpha = pop;
+      x.fillStyle = INK; x.fillRect(82, cy + 7, 916, cardH);
+      x.fillStyle = "#FFF6DC"; x.fillRect(72, cy, 916, cardH);
+      x.strokeStyle = INK; x.lineWidth = 5; x.strokeRect(72, cy, 916, cardH);
+      x.fillStyle = "#1747B5"; x.textAlign = "center";
+      const nameSize = fit(x, item.name.toUpperCase(), FONT.display, 38, 860);
+      x.font = `700 ${nameSize}px ${FONT.display}`; x.fillText(item.name.toUpperCase(), W / 2, cy + Math.min(50, cardH * 0.24));
+      x.fillStyle = INK;
+      const answer = fitLines(x, item.value, FONT.hand, 48, 840, 6);
+      x.font = `500 ${answer.size}px ${FONT.hand}`;
+      answer.lines.forEach((line, lineIndex) => x.fillText(line, W / 2, cy + cardH * 0.46 + lineIndex * answer.size * 1.05));
+      x.restore();
+    });
+  }
+  else if (sl.yearGroup) {
     const cols = sl.yearGroup.length > 12 ? 3 : sl.yearGroup.length > 6 ? 2 : 1;
     const rows = Math.ceil(sl.yearGroup.length / cols);
     const gapX = 20, gapY = 16, cardW = Math.min(900 / cols, (W - 120 - gapX * (cols - 1)) / cols);

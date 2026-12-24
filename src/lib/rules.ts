@@ -144,6 +144,16 @@ export function personalAnswer(s: AppState, n: number, memberId = s.cloudMemberI
   const value = s.r[n];
   return typeof value === "string" ? value : undefined;
 }
+export function answerEntries(s: AppState, n: number): { memberId: string; name: string; value: string }[] {
+  if (s.cloudReady) return answerRows(s, n).flatMap((answer) => {
+    const name = memberName(s, answer.member_id);
+    return name && typeof answer.value === "string"
+      ? [{ memberId: answer.member_id, name, value: answer.value }]
+      : [];
+  });
+  const value = s.r[n];
+  return typeof value === "string" ? [{ memberId: s.cloudMemberId || "local", name: meName(s), value }] : [];
+}
 export function featText(s: AppState, n: number): [string, string] {
   const name = featOf(s, n), value = name ? answerFor(s, n, name) : undefined;
   return [name, value === undefined ? "" : answerList(value).join(", ")];
