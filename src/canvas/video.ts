@@ -1,12 +1,12 @@
 import { PAL, dayOf } from "@/data/days";
 import { who as colorFor } from "@/data/vecinas";
 import { FONT } from "@/lib/fonts";
-import { getImg, gozo, iconImg } from "@/lib/media";
+import { getImg, getSharedGozoVideo, gozo, iconImg } from "@/lib/media";
 import {
-  allPhotos, answerEntries, dateKnown, everyone, featOf, lookOf, meName, myLook, personalYearAnswers, placeKnown, placeParts,
+  allPhotos, answerEntries, dateKnown, everyone, lookOf, meName, myLook, personalYearAnswers, placeKnown, placeParts,
   personalAnswer, retoPhotos, topOf, votes, weekday, winner, type PhotoItem,
 } from "@/lib/rules";
-import type { AppState, VideoDedication } from "@/lib/state";
+import type { AppState, SharedGozoVideo, VideoDedication } from "@/lib/state";
 import { drawAvatar } from "./avatar";
 import { ease, rnd, starPath } from "./shapes";
 
@@ -48,7 +48,7 @@ function addAnswerPages(slides: Slide[], day: number, title: string, entries: { 
   }
 }
 
-export function buildSlides(s: AppState, dedications: VideoDedication[] = []): Slide[] {
+export function buildSlides(s: AppState, dedications: VideoDedication[] = [], gozoVideos: SharedGozoVideo[] = []): Slide[] {
   const me = meName(s);
   const slides: Slide[] = [
     { hola: true },
@@ -75,11 +75,13 @@ export function buildSlides(s: AppState, dedications: VideoDedication[] = []): S
   const breakfast = topOf(s, 8);
   if (breakfast) slides.push({ who: me, up: true, day: 8, k: "Desayuno oficial del festivo", t: breakfast, sub: `${votes(s, 8)} votos guardados` });
   addAnswerPages(slides, 13, "La canción que nos representa en Navidad", answerEntries(s, 13));
-  const singer = featOf(s, 16);
-  if (singer && singer === me && gozo.el) {
-    const gozoItem: PhotoItem = { vid: true, by: singer };
-    slides.push({ who: singer, up: true, day: 16, k: `${singer} cantó su gozo`, t: "a todo pulmón", photo: gozoItem, dur: Math.min(Math.max(gozo.dur || 8, 3), 15) + 0.6 });
-  }
+  const clips: SharedGozoVideo[] = s.cloudReady
+    ? gozoVideos
+    : gozo.el ? [{ memberId: s.cloudMemberId || "local", name: me, url: "" }] : [];
+  clips.forEach((clip) => {
+    const gozoItem: PhotoItem = { vid: true, ...(clip.url ? { src: clip.url } : {}), by: clip.name };
+    slides.push({ who: clip.name, up: true, day: 16, k: `${clip.name} cantó su gozo`, t: "a todo pulmón", photo: gozoItem, dur: Math.max(clip.duration || gozo.dur || 9, 6) + 0.6 });
+  });
   const saidBy = topOf(s, 17);
   if (saidBy) slides.push({
     who: saidBy,
@@ -105,7 +107,7 @@ export const totalDur = (slides: Slide[]) => slides.reduce((a, sl) => a + slideD
 
 /** Fotos que hay que tener listas antes de reproducir */
 export const slidePhotos = (s: AppState, slides: Slide[]) =>
-  [...slides.flatMap((sl) => [sl.photo, ...(sl.photos || [])]), ...retoPhotos(s)].filter((p): p is PhotoItem => !!p && !!p.src);
+  [...slides.flatMap((sl) => [sl.photo, ...(sl.photos || [])]), ...retoPhotos(s)].filter((p): p is PhotoItem => !!p && !!p.src && !p.vid);
 
 /* ---------- texto ---------- */
 function wrapLines(x: CanvasRenderingContext2D, text: string, maxW: number) {
@@ -196,7 +198,7 @@ function polaroid(x: CanvasRenderingContext2D, it: PhotoItem, cx: number, cy: nu
   x.fillStyle = INK; x.fillRect(-w / 2 + w * 0.03, -hh / 2 + w * 0.03, w, hh);
   x.fillStyle = "#fff"; x.fillRect(-w / 2, -hh / 2, w, hh); x.lineWidth = Math.max(3, w * 0.012); x.strokeStyle = INK; x.strokeRect(-w / 2, -hh / 2, w, hh);
   const m = Math.round(w * 0.06), cap = Math.round(hh * 0.17), iw = w - m * 2, ih = hh - m - cap, ix = -w / 2 + m, iy = -hh / 2 + m;
-  const vid = it.vid ? gozo.el : null, img = !it.vid && it.src ? getImg(it.src, redraw) : null;
+  const vid = it.vid ? (it.src ? getSharedGozoVideo(it.src, redraw) : gozo.el) : null, img = !it.vid && it.src ? getImg(it.src, redraw) : null;
   const vw = vid ? vid.videoWidth : img ? img.naturalWidth : 0, vh = vid ? vid.videoHeight : img ? img.naturalHeight : 0;
   const ready = vid ? vid.readyState >= 2 : !!img && img.complete;
   if ((vid || img) && vw && ready) {

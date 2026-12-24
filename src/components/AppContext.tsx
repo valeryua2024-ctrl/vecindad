@@ -316,7 +316,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     await removeCloudMember(current.cloudRoomId, memberId);
     update((x) => {
       x.cloudMembers = x.cloudMembers.filter((member) => member.user_id !== memberId);
-      x.cloudAnswers = x.cloudAnswers.filter((answer) => answer.member_id !== memberId && !(answer.day_n === 11 && typeof answer.value === "object" && !Array.isArray(answer.value) && answer.value.recipient_id === memberId));
+      x.cloudAnswers = x.cloudAnswers.filter((answer) => answer.member_id !== memberId && !(answer.day_n === 11 && typeof answer.value === "object" && !Array.isArray(answer.value) && "recipient_id" in answer.value && answer.value.recipient_id === memberId));
     });
   }, [update]);
 

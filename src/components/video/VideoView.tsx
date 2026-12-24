@@ -4,11 +4,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useApp } from "../AppContext";
 import { buildSlides, drawFrame, slidePhotos, totalDur, H, W, type Slide } from "@/canvas/video";
 import { dayOf } from "@/data/days";
-import { gozo, getImg, iconImg } from "@/lib/media";
+import { getSharedGozoVideo, gozo, gozoMediaElements, getImg, iconImg, releaseSharedGozoVideos } from "@/lib/media";
 import { isBoss, retoPhotos, winner } from "@/lib/rules";
-import { getCloudVideoDedications } from "@/lib/cloud";
-import type { VideoDedication } from "@/lib/state";
-import { SFX, setMusicLevel, startMusic, startRecordingAudio, stopMusic, stopRecordingAudio } from "@/lib/sound";
+import { getCloudGozoVideos, getCloudVideoDedications } from "@/lib/cloud";
+import type { SharedGozoVideo, VideoDedication } from "@/lib/state";
+import { includeMediaInRecording, SFX, setMusicLevel, startMusic, startRecordingAudio, stopMusic, stopRecordingAudio } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
 
 export default function VideoView() {
@@ -22,6 +22,7 @@ export default function VideoView() {
   const [still, setStill] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
   const [dedications, setDedications] = useState<VideoDedication[]>([]);
+  const [gozoVideos, setGozoVideos] = useState<SharedGozoVideo[]>([]);
 
   useEffect(() => {
     if (!s.cloudReady || !s.cloudRoomId || !isBoss(s)) { setDedications([]); return; }
@@ -44,6 +45,24 @@ export default function VideoView() {
     return () => { active = false; window.clearInterval(timer); };
   }, [s.cloudReady, s.cloudRoomId, s.cloudRole, s.cloudAnswers, toast]);
 
+  useEffect(() => {
+    if (!s.cloudReady || !isBoss(s)) { setGozoVideos([]); return; }
+    let active = true;
+    void getCloudGozoVideos(s.cloudAnswers, s.cloudMembers).then((rows) => {
+      if (!active) return;
+      setGozoVideos((current) => {
+        const same = current.length === rows.length && current.every((item, index) => {
+          const next = rows[index];
+          return item.memberId === next?.memberId && item.name === next?.name && item.url === next?.url;
+        });
+        return same ? current : rows;
+      });
+    }).catch((error: unknown) => {
+      if (active) toast(error instanceof Error ? `No se pudieron cargar los gozos: ${error.message}` : "No se pudieron cargar los gozos.");
+    });
+    return () => { active = false; };
+  }, [s.cloudReady, s.cloudRole, s.cloudAnswers, s.cloudMembers, toast]);
+
   const renderRef = useRef<() => void>(() => undefined);
   const redraw = useCallback(() => {
     const e = eng.current;
@@ -60,9 +79,13 @@ export default function VideoView() {
       e.lastSlide = i;
       if (slide.cartel) SFX.done(); else if (slide.hola) SFX.zas(); else SFX.pop();
     }
-    const gozoNow = e.playing && !!slide.photo?.vid && !!gozo.el;
+    const videoItem = slide.photo?.vid ? slide.photo : null;
+    const media = videoItem ? (videoItem.src ? getSharedGozoVideo(videoItem.src, redraw) : gozo.el) : null;
+    const gozoNow = e.playing && !!media;
     setMusicLevel(gozoNow ? 0.08 : 0.5);
-    const el = gozo.el;
+    if (recordingRef.current && media) includeMediaInRecording(media);
+    gozoMediaElements().forEach((item) => { if (item !== media && !item.paused) item.pause(); });
+    const el = media;
     if (el) {
       if (gozoNow && el.paused) {
         try { el.currentTime = Math.max(0, e.vt - acc - 0.3); } catch { /* aún cargando */ }
@@ -135,14 +158,10 @@ export default function VideoView() {
       showPoster();
       const canvasStream = canvas.captureStream(30);
       streamsRef.current = [canvasStream];
-      const audioStream = s.sound === false ? null : startRecordingAudio();
+      const audioStream = startRecordingAudio();
       if (audioStream) streamsRef.current.push(audioStream);
-      let gozoStream: MediaStream | null = null;
-      const mediaElement = gozo.el as (HTMLVideoElement & { captureStream?: () => MediaStream }) | null;
-      if (mediaElement?.captureStream) {
-        try { gozoStream = mediaElement.captureStream(); streamsRef.current.push(gozoStream); } catch { /* algunos navegadores bloquean la pista del video */ }
-      }
-      const tracks = [...canvasStream.getVideoTracks(), ...(audioStream?.getAudioTracks() || []), ...(gozoStream?.getAudioTracks() || [])];
+      gozoMediaElements().forEach(includeMediaInRecording);
+      const tracks = [...canvasStream.getVideoTracks(), ...(audioStream?.getAudioTracks() || [])];
       const stream = new MediaStream(tracks);
       const formats = ["video/mp4;codecs=avc1.42E01E,mp4a.40.2", "video/mp4", "video/webm;codecs=vp9,opus", "video/webm;codecs=vp8,opus", "video/webm"];
       const mimeType = formats.find((format) => MediaRecorder.isTypeSupported(format));
@@ -177,7 +196,7 @@ export default function VideoView() {
     const e = eng.current;
     if (e.playing) return;
     const previousTime = e.vt;
-    e.slides = buildSlides(s, dedications);
+    e.slides = buildSlides(s, dedications, gozoVideos);
     e.total = totalDur(e.slides);
     e.vt = Math.min(previousTime, e.total);
     slidePhotos(s, e.slides).forEach((p) => getImg(p.src!, redraw));
@@ -189,7 +208,7 @@ export default function VideoView() {
     syncLabel();
     const fonts = document.fonts?.ready ?? Promise.resolve();
     fonts.then(() => { if (!eng.current.playing) render(); });
-  }, [s, dedications, render, redraw]);
+  }, [s, dedications, gozoVideos, render, redraw]);
 
   useEffect(() => {
     if (sessionStorage.getItem("vecindad:autoplay-video") !== "1") return;
@@ -199,7 +218,7 @@ export default function VideoView() {
 
   useEffect(() => () => {
     const e = eng.current;
-    e.playing = false; cancelAnimationFrame(e.raf); stopMusic(); stopRecordingAudio(); gozo.el?.pause();
+    e.playing = false; cancelAnimationFrame(e.raf); stopMusic(); stopRecordingAudio(); gozoMediaElements().forEach((item) => item.pause()); releaseSharedGozoVideos();
     if (recorderRef.current?.state === "recording") recorderRef.current.stop();
     streamsRef.current.forEach((item) => item.getTracks().forEach((track) => track.stop()));
   }, []);

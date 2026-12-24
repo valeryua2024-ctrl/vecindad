@@ -1,5 +1,5 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
-import type { Answer, RoomAnswer, RoomMember, VideoDedication } from "./state";
+import type { Answer, GozoUploadAnswer, RoomAnswer, RoomMember, SharedGozoVideo, VideoDedication } from "./state";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
@@ -83,7 +83,77 @@ export async function saveCloudFace(roomId: string, faceData: string) {
   if (error) throw error;
 }
 
+const GOZO_BUCKET = "room-gozos";
+export const MAX_GOZO_SIZE = 25 * 1024 * 1024;
+
+export async function uploadCloudGozo(roomId: string, memberId: string, file: File, duration?: number, previousPath?: string | null): Promise<GozoUploadAnswer> {
+  if (file.size > MAX_GOZO_SIZE) throw new Error("El video debe pesar máximo 25 MB. Puede recortarlo a unos 15 segundos e intentarlo de nuevo.");
+  if (!file.type.startsWith("video/")) throw new Error("Seleccione un archivo de video.");
+  const extension = file.type.includes("webm") ? "webm" : file.type.includes("quicktime") ? "mov" : file.type.includes("3gpp") ? "3gp" : "mp4";
+  const path = `${roomId}/${memberId}/gozo.${extension}`;
+  const { error } = await getClient().storage.from(GOZO_BUCKET).upload(path, file, {
+    upsert: true,
+    contentType: file.type,
+    cacheControl: "3600",
+  });
+  if (error) throw error;
+  if (previousPath && previousPath !== path) {
+    const { error: removeError } = await getClient().storage.from(GOZO_BUCKET).remove([previousPath]);
+    if (removeError) throw removeError;
+  }
+  return { kind: "gozo", storage_path: path, filename: file.name || "Video del gozo", content_type: file.type, ...(duration ? { duration_seconds: duration } : {}) };
+}
+
+export async function getCloudGozoUrl(path: string): Promise<string> {
+  const { data, error } = await getClient().storage.from(GOZO_BUCKET).createSignedUrl(path, 60 * 60);
+  if (error) throw error;
+  if (!data?.signedUrl) throw new Error("No se pudo preparar el video para verlo.");
+  return data.signedUrl;
+}
+
+export async function getCloudGozoVideos(answers: RoomAnswer[], members: RoomMember[]): Promise<SharedGozoVideo[]> {
+  const videos = answers.flatMap((answer) => {
+    if (answer.day_n !== 16 || !answer.value || typeof answer.value !== "object" || Array.isArray(answer.value) || !("kind" in answer.value) || answer.value.kind !== "gozo") return [];
+    const member = members.find((item) => item.user_id === answer.member_id);
+    return member ? [{ memberId: member.user_id, name: member.display_name, path: answer.value.storage_path, duration: answer.value.duration_seconds }] : [];
+  });
+  const results = await Promise.all(videos.map(async (video) => ({
+    memberId: video.memberId,
+    name: video.name,
+    url: await getCloudGozoUrl(video.path),
+    ...(video.duration ? { duration: video.duration } : {}),
+  })));
+  return results;
+}
+
+export async function deleteCloudGozo(path: string) {
+  const { error } = await getClient().storage.from(GOZO_BUCKET).remove([path]);
+  if (error) throw error;
+}
+
+export async function getLocalVideoDuration(file: File): Promise<number> {
+  return new Promise((resolve) => {
+    const url = URL.createObjectURL(file);
+    const video = document.createElement("video");
+    video.preload = "metadata";
+    const finish = (duration: number) => {
+      video.removeAttribute("src"); video.load(); URL.revokeObjectURL(url); resolve(duration);
+    };
+    video.addEventListener("loadedmetadata", () => finish(Number.isFinite(video.duration) ? video.duration : 0), { once: true });
+    video.addEventListener("error", () => finish(0), { once: true });
+    video.src = url;
+  });
+}
+
 export async function removeCloudMember(roomId: string, memberId: string) {
+  const bucket = getClient().storage.from(GOZO_BUCKET);
+  const prefix = `${roomId}/${memberId}`;
+  const { data: files, error: listError } = await bucket.list(prefix, { limit: 100 });
+  if (listError) throw listError;
+  if (files?.length) {
+    const { error: deleteError } = await bucket.remove(files.map((file) => `${prefix}/${file.name}`));
+    if (deleteError) throw deleteError;
+  }
   const { error } = await getClient().rpc("remove_room_member", { p_room_id: roomId, p_member_id: memberId });
   if (error) throw error;
 }

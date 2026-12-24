@@ -6,8 +6,10 @@ import { CHARACTER_TEMPLATES } from "@/data/character-templates";
 
 export type Role = "creadora" | "amiga" | "invitada";
 export interface SecretMessageAnswer { recipient_id: string; message: string }
+export interface GozoUploadAnswer { kind: "gozo"; storage_path: string; filename: string; content_type: string; duration_seconds?: number }
+export interface SharedGozoVideo { memberId: string; name: string; url: string; duration?: number }
 export interface VideoDedication { recipient_id: string; recipient_name: string; message: string }
-export type Answer = string | string[] | number[] | boolean | SecretMessageAnswer;
+export type Answer = string | string[] | number[] | boolean | SecretMessageAnswer | GozoUploadAnswer;
 export interface FaceCrop { cx: number; cy: number; w: number; rotation?: number }
 export interface RoomMember { room_id: string; user_id: string; display_name: string; role: "owner" | "member"; character_id: string; face_data: string | null }
 export interface RoomAnswer { room_id: string; member_id: string; day_n: number; value: Answer; updated_at: string }

@@ -6,6 +6,7 @@ let ctx: AudioContext | null = null;
 let noiseBuf: AudioBuffer | null = null;
 let music: { master: GainNode; iv: ReturnType<typeof setInterval> } | null = null;
 let recordingOutput: MediaStreamAudioDestinationNode | null = null;
+const recordingMediaSources = new WeakMap<HTMLMediaElement, { source: MediaElementAudioSourceNode; output: MediaStreamAudioDestinationNode | null }>();
 
 export function setSoundEnabled(on: boolean) {
   enabled = on;
@@ -117,8 +118,16 @@ export function startMusic() {
 /** Creates a separate audio track for a downloadable canvas video. */
 export function startRecordingAudio(): MediaStream | null {
   recordingOutput = null;
-  const a = audio();
-  if (!a || !a.createMediaStreamDestination) return null;
+  let a = ctx;
+  try {
+    if (!a) {
+      const Ctor = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+      a = new Ctor();
+      ctx = a;
+    }
+    if (a.state === "suspended") void a.resume();
+  } catch { return null; }
+  if (!a.createMediaStreamDestination) return null;
   try {
     recordingOutput = a.createMediaStreamDestination();
     return recordingOutput.stream;
@@ -126,6 +135,26 @@ export function startRecordingAudio(): MediaStream | null {
     recordingOutput = null;
     return null;
   }
+}
+
+/** Mezcla el audio del video actual dentro de la pista única de la descarga. */
+export function includeMediaInRecording(media: HTMLMediaElement) {
+  const a = ctx;
+  const output = recordingOutput;
+  if (!a || !output) return;
+  try {
+    let entry = recordingMediaSources.get(media);
+    if (!entry) {
+      const source = a.createMediaElementSource(media);
+      source.connect(a.destination);
+      entry = { source, output: null };
+    }
+    if (entry.output !== output) {
+      entry.source.connect(output);
+      entry.output = output;
+    }
+    recordingMediaSources.set(media, entry);
+  } catch { /* navegador sin soporte para enviar este video al mezclador */ }
 }
 
 export function stopRecordingAudio() {

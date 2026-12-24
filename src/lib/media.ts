@@ -76,6 +76,34 @@ export function shrinkPhoto(file: File, max = 640): Promise<string> {
 
 /* ---------- video del gozo ---------- */
 export const gozo: { url: string | null; el: HTMLVideoElement | null; dur: number } = { url: null, el: null, dur: 0 };
+const sharedGozoVideos = new Map<string, HTMLVideoElement>();
+const wiredGozoVideos = new WeakSet<HTMLVideoElement>();
+
+export function getSharedGozoVideo(src: string, onReady?: () => void): HTMLVideoElement {
+  let el = sharedGozoVideos.get(src);
+  if (!el) {
+    el = document.createElement("video");
+    el.crossOrigin = "anonymous";
+    el.playsInline = true;
+    el.preload = "auto";
+    el.src = src;
+    sharedGozoVideos.set(src, el);
+  }
+  if (onReady && el.readyState < 2 && !wiredGozoVideos.has(el)) {
+    wiredGozoVideos.add(el);
+    el.addEventListener("loadeddata", onReady, { once: true });
+  }
+  return el;
+}
+
+export function gozoMediaElements() {
+  return [...sharedGozoVideos.values(), ...(gozo.el ? [gozo.el] : [])];
+}
+
+export function releaseSharedGozoVideos() {
+  sharedGozoVideos.forEach((el) => { el.pause(); el.removeAttribute("src"); el.load(); });
+  sharedGozoVideos.clear();
+}
 
 export function setGozo(file: File, onReady?: () => void) {
   clearGozo();
