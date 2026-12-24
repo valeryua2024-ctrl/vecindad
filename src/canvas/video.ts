@@ -253,7 +253,7 @@ function drawSlide(x: CanvasRenderingContext2D, s: AppState, sl: Slide, i: numbe
   kf.lines.forEach((l, j) => painted(x, l, W / 2, 370 + j * kf.size * 1.1 - (1 - Math.min(1, a)) * 40, INK, "#fff", 3));
   x.globalAlpha = 1;
   let y = 370 + kf.lines.length * kf.size * 1.1 + 60;
-  if (sl.t && b) {
+  if (sl.t && b && !sl.yearGroup) {
     const tf = fitLines(x, sl.t.toUpperCase(), FONT.display, 130, 960, 3);
     x.save(); x.translate(W / 2, y + tf.size * 0.5); x.rotate(-0.02); x.scale(b, b);
     tf.lines.forEach((l, j) => painted(x, l, 0, j * tf.size * 1.02, "#1747B5", "#fff", 6));
@@ -287,12 +287,14 @@ function drawSlide(x: CanvasRenderingContext2D, s: AppState, sl: Slide, i: numbe
   if (sl.yearGroup) {
     const cols = sl.yearGroup.length > 12 ? 3 : sl.yearGroup.length > 6 ? 2 : 1;
     const rows = Math.ceil(sl.yearGroup.length / cols);
-    const gapX = 20, gapY = 18, cardW = Math.min(850 / cols, (W - 100 - gapX * (cols - 1)) / cols);
-    const cardH = Math.min(142, (1160 - gapY * (rows - 1)) / rows);
-    const top = 470;
+    const gapX = 20, gapY = 16, cardW = Math.min(900 / cols, (W - 120 - gapX * (cols - 1)) / cols);
+    const top = Math.max(540, y + 76), gridH = 1700 - top;
+    const cardH = Math.min(142, (gridH - gapY * (rows - 1)) / rows);
+    x.fillStyle = INK; x.font = `500 42px ${FONT.body}`;
+    x.fillText("Así resumió su año cada vecina", W / 2, y + 34);
     sl.yearGroup.forEach((item, j) => {
       const row = Math.floor(j / cols), col = j % cols, count = Math.min(cols, sl.yearGroup!.length - row * cols);
-      const x0 = W / 2 - (count * cardW + (count - 1) * gapX) / 2 + col * (cardW + gapX);
+      const x0 = W / 2 - (count * cardW + (count - 1) * gapX) / 2 + cardW / 2 + col * (cardW + gapX);
       const y0 = top + row * (cardH + gapY), pop = ease((lt - 0.2 - j * 0.025) / 0.45);
       x.save(); x.globalAlpha = pop;
       x.fillStyle = INK; x.fillRect(x0 - cardW / 2 + 5, y0 + 5, cardW, cardH);
