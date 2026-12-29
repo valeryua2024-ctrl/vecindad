@@ -22,6 +22,10 @@ const answerRows = (s: AppState, n: number) => s.cloudReady ? s.cloudAnswers.fil
 export function tally(s: AppState, n: number): Record<string, string[]> {
   const t: Record<string, string[]> = {};
   optionsOf(s, dayOf(n)).forEach((option) => (t[option] = []));
+  if (s.recapTallies?.[n]) {
+    Object.entries(s.recapTallies[n]).forEach(([option, count]) => { t[option] = Array.from({ length: count }, () => ""); });
+    return t;
+  }
   const add = (value: Answer, name: string) => answerList(value).forEach((option) => { if (t[option]) t[option].push(name); });
   if (s.cloudReady) {
     answerRows(s, n).forEach((row) => { const name = memberName(s, row.member_id); if (name) add(row.value, name); });
@@ -83,6 +87,7 @@ export function isDone(s: AppState, d: Day): boolean {
   const value = local !== undefined ? local : s.cloudReady ? s.cloudAnswers.find((a) => a.day_n === d.n && a.member_id === s.cloudMemberId)?.value : undefined;
   return Array.isArray(value) ? value.length > 0 : value !== undefined && value !== null && value !== "";
 }
+export const missingActivities = (s: AppState): number[] => DAYS.filter((d) => !isDone(s, d)).map((d) => d.n);
 export const unlocked = (s: AppState, d: Day) => d.n <= s.sim;
 export type DayStatus = "locked" | "open" | "today" | "done";
 export function dayStatus(s: AppState, d: Day): DayStatus {

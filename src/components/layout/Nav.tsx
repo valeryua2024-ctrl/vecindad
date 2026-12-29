@@ -1,12 +1,13 @@
 "use client";
 
 import { useApp, type View } from "../AppContext";
-import { isBoss, videoLocked } from "@/lib/rules";
+import { dayOf } from "@/data/days";
+import { isDone, videoLocked } from "@/lib/rules";
 
-/* La dueña puede abrir el videíto en cualquier momento; las invitadas no tienen acceso. */
+/* El regalo se abre desde el día 24 para cada integrante. */
 export default function Nav() {
   const { s, view, toast } = useApp();
-  const locked = !isBoss(s) && videoLocked(s);
+  const locked = videoLocked(s) || !isDone(s, dayOf(24));
   const link = (v: View, label: string) => (
     <a
       href={"#" + v}
@@ -24,7 +25,7 @@ export default function Nav() {
     <nav className="app-nav" data-role={s.role} aria-label="Secciones">
       {link("calendario", "Calendario")}
       {link("encuentro", "Nuestro encuentro")}
-      {isBoss(s) && link("recuerdo", "El videíto")}
+      {!locked && link("recuerdo", "El videíto")}
     </nav>
   );
 }

@@ -1,11 +1,25 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from "@supabase/supabase-js";
-import type { Answer, GozoUploadAnswer, RoomAnswer, RoomMember, SharedGozoVideo, VideoDedication } from "./state";
+import type { Answer, GozoUploadAnswer, RoomAnswer, RoomGift, RoomMember, SharedGozoVideo, VideoDedication } from "./state";
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 
 export const cloudConfigured = Boolean(supabaseUrl && supabaseAnonKey);
 let client: SupabaseClient | null = null;
+
+export async function getCloudGiftMissing(roomId: string): Promise<number[]> {
+  const { data, error } = await getClient().rpc("room_gift_missing", { p_room_id: roomId });
+  if (error) throw error;
+  if (!Array.isArray(data)) throw new Error("No se pudieron revisar las actividades.");
+  return data as number[];
+}
+
+export async function getCloudRoomGift(roomId: string): Promise<RoomGift> {
+  const { data, error } = await getClient().rpc("get_room_gift", { p_room_id: roomId });
+  if (error) throw error;
+  if (!data || !Array.isArray(data.missing)) throw new Error("No se pudo revisar el regalo.");
+  return data as RoomGift;
+}
 
 /** Convierte errores de Supabase (objetos, no instancias de Error) en mensajes útiles. */
 export function cloudErrorMessage(error: unknown, fallback: string): string {

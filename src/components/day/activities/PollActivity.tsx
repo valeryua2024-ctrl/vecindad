@@ -9,8 +9,10 @@ import { isDone, tally } from "@/lib/rules";
 export default function PollActivity({ d }: { d: Day }) {
   const { s, get, update, answer, toast, celebrate } = useApp();
   const [proposal, setProposal] = useState("");
+  const [draft, setDraft] = useState<string[]>(() => Array.isArray(s.r[d.n]) ? s.r[d.n] as string[] : []);
+  const [submitting, setSubmitting] = useState(false);
   const t = tally(s, d.n);
-  const mine = Array.isArray(s.r[d.n]) ? (s.r[d.n] as string[]) : [];
+  const mine = d.multi ? draft : Array.isArray(s.r[d.n]) ? (s.r[d.n] as string[]) : [];
   const total = Math.max(1, ...Object.values(t).map((a) => a.length));
   const showTotals = !!d.enc;
   const disbeliefSelected = d.n === 23 && mine.some((o) => o.toLowerCase().startsWith("yo no creo en eso"));
@@ -19,6 +21,10 @@ export default function PollActivity({ d }: { d: Day }) {
 
   const toggle = (o: string) => {
     const on = mine.includes(o);
+    if (d.multi) {
+      setDraft(on ? mine.filter((x) => x !== o) : [...mine, o]);
+      return;
+    }
     answer(d, on ? mine.filter((x) => x !== o) : d.multi ? [...mine, o] : [o]);
   };
   const propose = () => {
@@ -47,8 +53,13 @@ export default function PollActivity({ d }: { d: Day }) {
           <button className="btn alt" type="button" onClick={propose}>Agregar</button>
         </div>
       )}
-      {d.multi && isDone(s, d) && (
-        <div className="row"><button className="btn" type="button" disabled={needsAnotherAgüero} onClick={() => celebrate(d)}>Listo, enviar</button></div>
+      {d.multi && mine.length > 0 && (
+        <div className="row"><button className="btn" type="button" disabled={needsAnotherAgüero || submitting} onClick={async () => {
+          setSubmitting(true);
+          const saved = await answer(d, draft);
+          setSubmitting(false);
+          if (saved) celebrate(d);
+        }}>{submitting ? "Guardando…" : "Listo, enviar"}</button></div>
       )}
       <p className="note">
         {needsAnotherAgüero ? "Si marca «Yo no creo en eso», también debe elegir otro agüero."

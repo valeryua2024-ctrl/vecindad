@@ -1,18 +1,18 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useApp } from "../AppContext";
 import { buildSlides, drawFrame, slidePhotos, totalDur, H, W, type Slide } from "@/canvas/video";
 import { dayOf } from "@/data/days";
 import { getSharedGozoVideo, gozo, gozoMediaElements, getImg, iconImg, releaseSharedGozoVideos } from "@/lib/media";
-import { isBoss, retoPhotos, winner } from "@/lib/rules";
-import { getCloudGozoVideos, getCloudVideoDedications } from "@/lib/cloud";
-import type { SharedGozoVideo, VideoDedication } from "@/lib/state";
+import { missingActivities, retoPhotos, winner } from "@/lib/rules";
+import { getCloudGozoVideos, getCloudRoomGift } from "@/lib/cloud";
+import type { RoomGift, SharedGozoVideo, VideoDedication } from "@/lib/state";
 import { includeMediaInRecording, SFX, setMusicLevel, startMusic, startRecordingAudio, stopMusic, stopRecordingAudio } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
 
 export default function VideoView() {
-  const { s, get, toast } = useApp();
+  const { s, toast, go, celebrate } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamsRef = useRef<MediaStream[]>([]);
@@ -21,35 +21,40 @@ export default function VideoView() {
   const [label, setLabel] = useState("Reproducir");
   const [still, setStill] = useState<string | null>(null);
   const [recording, setRecording] = useState(false);
-  const [dedications, setDedications] = useState<VideoDedication[]>([]);
+  const [gift, setGift] = useState<RoomGift | null>(null);
+  const [giftError, setGiftError] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [gozoVideos, setGozoVideos] = useState<SharedGozoVideo[]>([]);
+  const [mediaReady, setMediaReady] = useState(false);
+  const [mediaError, setMediaError] = useState(false);
+  const membersReady = !s.cloudReady || s.cloudMembers.some((member) => member.user_id === s.cloudMemberId);
+  const videoState = useMemo(() => gift && !gift.missing.length && s.cloudReady
+    ? { ...s, cloudAnswers: gift.answers || [], recapTallies: gift.tallies || {} }
+    : s, [s, gift]);
+  const videoStateRef = useRef(videoState);
+  videoStateRef.current = videoState;
+  const dedications = useMemo<VideoDedication[]>(() => gift?.dedication
+    ? [{ recipient_id: s.cloudMemberId || "local", recipient_name: s.name, message: gift.dedication }]
+    : [], [gift?.dedication, s.cloudMemberId, s.name]);
 
   useEffect(() => {
-    if (!s.cloudReady || !s.cloudRoomId || !isBoss(s)) { setDedications([]); return; }
+    if (!s.cloudReady || !s.cloudRoomId) return;
     let active = true;
-    const refreshDedications = () => {
-      void getCloudVideoDedications(s.cloudRoomId!).then((rows) => {
-        if (active) setDedications((current) => {
-          const same = current.length === rows.length && current.every((item, index) => {
-            const next = rows[index];
-            return item.recipient_id === next?.recipient_id && item.recipient_name === next?.recipient_name && item.message === next?.message;
-          });
-          return same ? current : rows;
-        });
-      }).catch((error: unknown) => {
-        if (active) toast(error instanceof Error ? `No se pudieron cargar las dedicatorias: ${error.message}` : "No se pudieron cargar las dedicatorias.");
-      });
-    };
-    refreshDedications();
-    const timer = window.setInterval(refreshDedications, 20_000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [s.cloudReady, s.cloudRoomId, s.cloudRole, s.cloudAnswers, toast]);
+    setGift(null);
+    setGiftError(false);
+    void getCloudRoomGift(s.cloudRoomId).then((result) => { if (active) setGift(result); })
+      .catch(() => { if (active) setGiftError(true); });
+    return () => { active = false; };
+  }, [s.cloudReady, s.cloudRoomId, attempt]);
 
   useEffect(() => {
-    if (!s.cloudReady || !isBoss(s)) { setGozoVideos([]); return; }
+    if (!s.cloudReady || !gift || gift.missing.length || !membersReady) { setGozoVideos([]); return; }
     let active = true;
-    void getCloudGozoVideos(s.cloudAnswers, s.cloudMembers).then((rows) => {
+    setMediaReady(false);
+    setMediaError(false);
+    void getCloudGozoVideos(gift.answers || [], s.cloudMembers).then((rows) => {
       if (!active) return;
+      setMediaReady(true);
       setGozoVideos((current) => {
         const same = current.length === rows.length && current.every((item, index) => {
           const next = rows[index];
@@ -58,10 +63,13 @@ export default function VideoView() {
         return same ? current : rows;
       });
     }).catch((error: unknown) => {
-      if (active) toast(error instanceof Error ? `No se pudieron cargar los gozos: ${error.message}` : "No se pudieron cargar los gozos.");
+      if (active) {
+        setMediaError(true);
+        toast(error instanceof Error ? `No se pudieron cargar los gozos: ${error.message}` : "No se pudieron cargar los gozos.");
+      }
     });
     return () => { active = false; };
-  }, [s.cloudReady, s.cloudRole, s.cloudAnswers, s.cloudMembers, toast]);
+  }, [s.cloudReady, gift, s.cloudMembers, membersReady, toast]);
 
   const renderRef = useRef<() => void>(() => undefined);
   const redraw = useCallback(() => {
@@ -74,7 +82,7 @@ export default function VideoView() {
   const render = useCallback(() => {
     const c = canvasRef.current, x = c?.getContext("2d"), e = eng.current;
     if (!c || !x || !e.slides.length) return;
-    const { i, acc, slide } = drawFrame(x, get(), e.slides, e.vt, e.playing, redraw);
+    const { i, acc, slide } = drawFrame(x, videoStateRef.current, e.slides, e.vt, e.playing, redraw);
     if (e.playing && i !== e.lastSlide) {
       e.lastSlide = i;
       if (slide.cartel) SFX.done(); else if (slide.hola) SFX.zas(); else SFX.pop();
@@ -93,7 +101,7 @@ export default function VideoView() {
         el.play().catch(() => { el.muted = true; el.play().catch(() => undefined); });
       } else if (!gozoNow && !el.paused) el.pause();
     }
-  }, [get, redraw]);
+  }, [redraw]);
   useEffect(() => { renderRef.current = render; }, [render]);
 
   const syncLabel = () => setLabel(recordingRef.current ? "Grabando el video…" : eng.current.playing ? "Pausar" : eng.current.vt >= eng.current.total - 0.05 ? "Ver otra vez" : "Reproducir");
@@ -196,7 +204,7 @@ export default function VideoView() {
     const e = eng.current;
     if (e.playing) return;
     const previousTime = e.vt;
-    e.slides = buildSlides(s, dedications, gozoVideos);
+    e.slides = buildSlides(videoState, dedications, gozoVideos);
     e.total = totalDur(e.slides);
     e.vt = Math.min(previousTime, e.total);
     slidePhotos(s, e.slides).forEach((p) => getImg(p.src!, redraw));
@@ -208,13 +216,15 @@ export default function VideoView() {
     syncLabel();
     const fonts = document.fonts?.ready ?? Promise.resolve();
     fonts.then(() => { if (!eng.current.playing) render(); });
-  }, [s, dedications, gozoVideos, render, redraw]);
+  }, [s, videoState, dedications, gozoVideos, render, redraw]);
 
   useEffect(() => {
+    if (s.cloudReady && (!gift || gift.missing.length || !mediaReady)) return;
+    if (!s.cloudReady && missingActivities(s).length) return;
     if (sessionStorage.getItem("vecindad:autoplay-video") !== "1") return;
     sessionStorage.removeItem("vecindad:autoplay-video");
     play();
-  }, [play]);
+  }, [play, s, gift, mediaReady]);
 
   useEffect(() => () => {
     const e = eng.current;
@@ -223,7 +233,13 @@ export default function VideoView() {
     streamsRef.current.forEach((item) => item.getTracks().forEach((track) => track.stop()));
   }, []);
 
-  const encounterDate = winner(s);
+  const missing = s.cloudReady ? gift?.missing : missingActivities(s);
+  if (giftError && s.cloudReady) return <section className="video-page"><p>No pudimos cargar tu regalo.</p><button className="btn" onClick={() => setAttempt((n) => n + 1)}>Intentar de nuevo</button></section>;
+  if (!missing) return <section className="video-page"><p role="status">Preparando tu regalo…</p></section>;
+  if (missing.length) return <section className="video-page"><p>Primero termina tus dinámicas diarias.</p><button className="btn" onClick={() => { go("calendario"); celebrate(dayOf(24)); }}>Revisar mis pendientes</button></section>;
+  if (s.cloudReady && mediaError) return <section className="video-page"><p>No pudimos cargar los videos del gozo.</p><button className="btn" onClick={() => setAttempt((n) => n + 1)}>Intentar de nuevo</button></section>;
+  if (s.cloudReady && (!membersReady || !mediaReady)) return <section className="video-page"><p role="status">Preparando los videos del gozo…</p></section>;
+  const encounterDate = winner(videoState);
   const caption = `Este diciembre revivimos la magia de La Vecindad${encounterDate == null ? "" : ` y nos vemos el ${encounterDate} de diciembre`}. ¡Mira nuestro video! 🎄❤️`;
   const beginAgain = () => { eng.current.vt = 0; play(); };
 

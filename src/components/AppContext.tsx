@@ -22,7 +22,7 @@ interface AppApi {
   get: () => AppState;
   update: (fn: (draft: AppState) => void) => void;
   /** Guarda la respuesta del día y, si es la primera vez, muestra la frase chistosa */
-  answer: (d: Day, value: Answer | undefined) => void;
+  answer: (d: Day, value: Answer | undefined) => Promise<boolean>;
   reserveSharedCharacter: (code: string, name: string, faceData: string) => Promise<void>;
   joinSharedRoom: (code: string, name: string, faceData: string) => Promise<void>;
   createSharedRoom: (roomName: string, ownerName: string) => Promise<void>;
@@ -198,7 +198,14 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
   const fxRef = useRef<HTMLCanvasElement | null>(null);
   const boom = useCallback(() => fireConfetti(fxRef.current), []);
   const [jokeDay, setJokeDay] = useState<number | null>(null);
-  const celebrate = useCallback((d: Day) => { boom(); SFX.done(); setJokeDay(d.n); }, [boom]);
+  const celebrate = useCallback((d: Day) => {
+    const returning = sessionStorage.getItem("vecindad:gift-day") === String(d.n);
+    if (returning) {
+      sessionStorage.removeItem("vecindad:gift-day");
+      sessionStorage.setItem("vecindad:gift-return", "1");
+    }
+    boom(); SFX.done(); setJokeDay(returning ? 24 : d.n);
+  }, [boom]);
 
   const afterAnswer = useCallback((d: Day, wasDone: boolean) => {
     const answered = isDone(sRef.current, d);
@@ -208,7 +215,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     else celebrate(d);
   }, [celebrate]);
 
-  const answer = useCallback((d: Day, value: Answer | undefined) => {
+  const answer = useCallback(async (d: Day, value: Answer | undefined) => {
     const current = sRef.current;
     const was = isDone(current, d);
     const submitted: Answer | undefined = d.n === 11 && typeof value === "string" && current.cloudReady && current.secretRecipientId
@@ -227,11 +234,22 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
         });
       }
     });
-    afterAnswer(d, was);
     if (cloudConfigured && current.cloudReady && current.cloudRoomId && current.cloudMemberId) {
-      void saveCloudAnswer(current.cloudRoomId, current.cloudMemberId, d.n, submitted)
-        .catch((error: unknown) => toast(error instanceof Error ? `No se pudo guardar la respuesta: ${error.message}` : "No se pudo guardar la respuesta."));
+      try {
+        await saveCloudAnswer(current.cloudRoomId, current.cloudMemberId, d.n, submitted);
+      } catch (error) {
+          update((x) => {
+            if (JSON.stringify(x.r[d.n]) !== JSON.stringify(submitted)) return;
+            if (current.r[d.n] === undefined) delete x.r[d.n]; else x.r[d.n] = current.r[d.n];
+            x.cloudAnswers = x.cloudAnswers.filter((a) => !(a.day_n === d.n && a.member_id === current.cloudMemberId));
+            x.cloudAnswers.push(...current.cloudAnswers.filter((a) => a.day_n === d.n && a.member_id === current.cloudMemberId));
+          });
+          toast(error instanceof Error ? `No se pudo guardar la respuesta: ${error.message}` : "No se pudo guardar la respuesta.");
+          return false;
+      }
     }
+    afterAnswer(d, was);
+    return true;
   }, [update, afterAnswer, toast]);
 
   const reserveSharedCharacter = useCallback(async (code: string, name: string, faceData: string) => {
@@ -338,7 +356,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
     window.addEventListener("hashchange", on);
     return () => window.removeEventListener("hashchange", on);
   }, []);
-  const view: View = hashView === "recuerdo" && !isBoss(s) && (videoLocked(s) || s.role === "amiga") ? "calendario" : hashView;
+  const view: View = hashView === "recuerdo" && (videoLocked(s) || !isDone(s, dayOf(24))) ? "calendario" : hashView;
   const go = useCallback((v: View) => { window.location.hash = v; }, []);
 
   /* calendario: la caja (home) o una ventanita abierta (day) */
