@@ -209,7 +209,7 @@ export function AppProvider({ children, repo = localRepository }: { children: Re
 
   const afterAnswer = useCallback((d: Day, wasDone: boolean) => {
     const answered = isDone(sRef.current, d);
-    const repeatJoke = answered && [1, 4, 5, 6, 9].includes(d.n);
+    const repeatJoke = answered && [1, 4, 5, 6, 9, 24].includes(d.n);
     if ((!answered || (wasDone && !repeatJoke)) || d.multi) return; // los de varias opciones se envían con "Listo, enviar"
     if (d.type === "draw") setTimeout(() => celebrate(d), 2200); // deja ver a quién le tocó
     else celebrate(d);

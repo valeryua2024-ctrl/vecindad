@@ -2,7 +2,7 @@
 
 import { useApp, type View } from "../AppContext";
 import { dayOf } from "@/data/days";
-import { isDone, videoLocked } from "@/lib/rules";
+import { hasWatchedGift, isBoss, isDone, videoLocked } from "@/lib/rules";
 
 /* El regalo se abre desde el día 24 para cada integrante. */
 export default function Nav() {
@@ -25,7 +25,7 @@ export default function Nav() {
     <nav className="app-nav" data-role={s.role} aria-label="Secciones">
       {link("calendario", "Calendario")}
       {link("encuentro", "Nuestro encuentro")}
-      {!locked && link("recuerdo", "El videíto")}
+      {!locked && (isBoss(s) || hasWatchedGift(s)) && link("recuerdo", "El videíto")}
     </nav>
   );
 }

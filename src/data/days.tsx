@@ -80,7 +80,7 @@ export const DAYS: Day[] = [
   { n: 21, ic: "gift", type: "text", cat: "Nostalgia", joke: "El Niño Dios no hace devoluciones", title: "La carta al Niño Dios", prompt: "¿Qué fue lo que más recuerda haber pedido de niña? ¿Llegó o nunca llegó?", },
   { n: 22, ic: "mug", type: "photo", cat: "Reto foto", joke: "¡Que no falte ni la salud ni la liga!", title: "Brindis a distancia", prompt: "Hoy a las 8 pm brindamos cada una desde su casa. Foto de su tinto, su chocolate o lo que tenga a la mano.", },
   { n: 23, ic: "star", type: "poll", multi: true, cat: "Juego", joke: "Por si acaso, que nunca sobra", title: "Agüeros de fin de año", prompt: "¿Cuáles agüeros va a hacer este 31? Marque todos, sin pena.", options: ["Las 12 uvas", "Darle la vuelta a la manzana con la maleta", "Calzones amarillos", "Lentejas en los bolsillos", "Billete en el zapato", "Yo no creo en eso (pero por si acaso)"], },
-  { n: 24, ic: "tree", type: "final", cat: "Cierre", real: "Nochebuena", joke: "Gracias por su visita, vuelva pronto", title: "Nochebuena y última ventanita", prompt: "Abra lo que le escribió su amiga secreta. Después, escriba qué quema con el año viejo y qué le pide al nuevo; se guarda para el otro diciembre.", },
+  { n: 24, ic: "tree", type: "final", cat: "Cierre", real: "Nochebuena", joke: "Gracias por su visita, vuelva pronto", title: "Escriba qué quema con el año viejo y qué le pide al nuevo", prompt: "Abra lo que le escribió su amiga secreta. Su respuesta se guarda para el otro diciembre.", },
 ];
 
 export const dayOf = (n: number): Day => DAYS[n - 1];

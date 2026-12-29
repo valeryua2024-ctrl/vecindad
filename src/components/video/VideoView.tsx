@@ -5,14 +5,14 @@ import { useApp } from "../AppContext";
 import { buildSlides, drawFrame, slidePhotos, totalDur, H, W, type Slide } from "@/canvas/video";
 import { dayOf } from "@/data/days";
 import { getSharedGozoVideo, gozo, gozoMediaElements, getImg, iconImg, releaseSharedGozoVideos } from "@/lib/media";
-import { missingActivities, retoPhotos, winner } from "@/lib/rules";
+import { giftWatchKey, hasWatchedGift, missingActivities, retoPhotos, winner } from "@/lib/rules";
 import { getCloudGozoVideos, getCloudRoomGift } from "@/lib/cloud";
 import type { RoomGift, SharedGozoVideo, VideoDedication } from "@/lib/state";
 import { includeMediaInRecording, SFX, setMusicLevel, startMusic, startRecordingAudio, stopMusic, stopRecordingAudio } from "@/lib/sound";
 import { copyText } from "@/lib/clipboard";
 
 export default function VideoView() {
-  const { s, toast, go, celebrate } = useApp();
+  const { s, get, update, toast, go, celebrate } = useApp();
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
   const streamsRef = useRef<MediaStream[]>([]);
@@ -116,6 +116,9 @@ export default function VideoView() {
     e.last = now;
     if (e.vt >= e.total) {
       e.vt = e.total; e.playing = false; stopMusic(); render(); endStill(); syncLabel();
+      if (!recordingRef.current && !hasWatchedGift(get())) {
+        update((draft) => { draft.watchedGiftFor = giftWatchKey(draft); });
+      }
       if (recorderRef.current?.state === "recording") recorderRef.current.stop();
       return;
     }

@@ -226,4 +226,6 @@ export function untilMidnight() {
 }
 export const normWord = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 export const videoLocked = (s: AppState) => s.sim < 24;
+export const giftWatchKey = (s: AppState) => `${s.cloudRoomId || s.room}:${s.cloudMemberId || s.name || "local"}`;
+export const hasWatchedGift = (s: AppState) => s.watchedGiftFor === giftWatchKey(s);
 export { realOf };

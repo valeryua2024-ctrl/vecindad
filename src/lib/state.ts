@@ -55,6 +55,7 @@ export interface AppState {
   cloudRoomId?: string | null;
   cloudRoomCode?: string | null;
   cloudMemberId?: string | null;
+  watchedGiftFor?: string;
   characterId?: string | null;
   cloudRole?: "owner" | "member" | null;
   cloudReady?: boolean;
